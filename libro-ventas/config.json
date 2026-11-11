@@ -1,0 +1,28 @@
+{
+  "sql": {
+    "server": "192.168.100.3",
+    "database": "GABY",
+    "user": "",
+    "password": "",
+    "trustedConnection": true
+  },
+  "empresa": {
+    "nombre": "Gaby's Fashion",
+    "rtn": "",
+    "direccion": "",
+    "telefono": "",
+    "cai": "",
+    "rangoDesde": "",
+    "rangoHasta": "",
+    "moneda": "L."
+  },
+  "impuestos": {
+    "preciosIncluyenImpuesto": true,
+    "tasaPorDefecto": 15,
+    "tasas": [
+      { "codigo": "ISV15", "nombre": "ISV 15%", "tasa": 15 },
+      { "codigo": "ISV18", "nombre": "ISV 18%", "tasa": 18 }
+    ]
+  },
+  "servidor": { "puerto": 4100 }
+}

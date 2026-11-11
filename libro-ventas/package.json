@@ -1,0 +1,10 @@
+{
+  "name": "gabys-libro-ventas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Libro de ventas y reporte de impuestos local sobre Microsoft Dynamics RMS",
+  "main": "src/server.js",
+  "scripts": { "start": "node src/server.js" },
+  "dependencies": { "express": "^5.1.0", "exceljs": "^4.4.0" }
+}

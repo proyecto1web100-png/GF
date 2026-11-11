@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libro de Ventas</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --panel:#fff; --tinta:#16203a; --suave:#64748b;
+    --linea:#e2e8f0; --azul:#1f3864; --azul2:#2f5597; --ok:#0f8a5f; --mal:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--tinta)}
+  header{background:var(--azul);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .sub{opacity:.75;font-size:12px}
+  header .der{margin-left:auto;display:flex;gap:8px}
+  main{padding:18px 20px 60px;max-width:1500px;margin:0 auto}
+  .panel{background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  .fila{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+  label{display:block;font-size:12px;color:var(--suave);margin-bottom:4px}
+  input,select{padding:8px 10px;border:1px solid var(--linea);border-radius:7px;font:inherit;background:#fff}
+  input[type=search]{min-width:230px}
+  button{padding:9px 14px;border:0;border-radius:7px;background:var(--azul2);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  button.sec{background:#fff;color:var(--azul);border:1px solid var(--azul2)}
+  button.fan{background:var(--ok)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:6px 10px;border:1px solid var(--linea);border-radius:999px;background:#fff;cursor:pointer;font-size:12px;color:var(--azul)}
+  .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .t{background:var(--panel);border:1px solid var(--linea);border-left:4px solid var(--azul2);border-radius:9px;padding:12px 14px}
+  .t .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
+  .t .v{font-size:20px;font-weight:700;margin-top:4px}
+  .t.imp{border-left-color:var(--ok)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);font-size:13px}
+  th,td{padding:7px 9px;border-bottom:1px solid var(--linea);text-align:left;white-space:nowrap}
+  th{background:#eef2f8;position:sticky;top:0;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--azul);cursor:pointer}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:#f8fafd}
+  tr.sel{background:#e8f1ff}
+  .tabla-wrap{max-height:62vh;overflow:auto;border:1px solid var(--linea);border-radius:10px}
+  .est{font-size:11px;padding:2px 7px;border-radius:999px;background:#e8f5ee;color:var(--ok)}
+  .est.anulada,.est.devolucion{background:#fdecea;color:var(--mal)}
+  .est.suspendida{background:#fff6e0;color:#9a6700}
+  .aviso{padding:10px 12px;border-radius:8px;background:#fff6e0;color:#8a6d1a;border:1px solid #f0dca8;margin-bottom:12px}
+  .aviso.err{background:#fdecea;color:var(--mal);border-color:#f4c7c3}
+  dialog{border:0;border-radius:12px;padding:0;max-width:620px;width:92%;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  dialog .cab{background:var(--azul);color:#fff;padding:12px 16px;font-weight:600}
+  dialog .cuerpo{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  dialog .cuerpo .full{grid-column:1/-1}
+  dialog .pie{padding:12px 16px;border-top:1px solid var(--linea);display:flex;gap:8px;justify-content:flex-end}
+  #imprimible{display:none}
+  @media print{
+    body{background:#fff}
+    header,main{display:none!important}
+    #imprimible{display:block!important}
+    #imprimible h2{margin:0 0 2mm;font-size:16pt;text-align:center}
+    #imprimible .meta{text-align:center;font-size:9pt;margin-bottom:4mm;color:#333}
+    #imprimible table{width:100%;border-collapse:collapse;font-size:8.5pt}
+    #imprimible th,#imprimible td{border:1px solid #999;padding:2px 4px}
+    #imprimible th{background:#dde4ef}
+    #imprimible td.n,#imprimible th.n{text-align:right}
+    #imprimible tfoot td{font-weight:bold;background:#f0f0f0}
+    #imprimible .firmas{margin-top:14mm;display:flex;justify-content:space-around;font-size:9pt}
+    #imprimible .firmas div{border-top:1px solid #000;padding-top:2mm;width:60mm;text-align:center}
+    @page{size:landscape;margin:10mm}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="tituloEmpresa">Libro de Ventas</h1>
+    <div class="sub" id="subEmpresa">Datos tomados de Microsoft RMS (solo lectura)</div>
+  </div>
+  <div class="der">
+    <button class="sec" id="btnConfig">Configuracion</button>
+  </div>
+</header>
+
+<main>
+  <div id="avisos"></div>
+
+  <div class="panel">
+    <div class="fila">
+      <div><label>Desde</label><input type="date" id="desde"></div>
+      <div><label>Hasta</label><input type="date" id="hasta"></div>
+      <div><button id="btnCargar">Cargar ventas</button></div>
+      <div><label>Buscar</label><input type="search" id="buscar" placeholder="cliente, factura, RTN..."></div>
+      <div>
+        <label>Estado</label>
+        <select id="filtroEstado">
+          <option value="validas">Solo validas</option>
+          <option value="todas">Todas</option>
+          <option value="anulada">Anuladas</option>
+          <option value="devolucion">Devoluciones</option>
+        </select>
+      </div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="chips">
+        <span class="chip" data-rango="hoy">Hoy</span>
+        <span class="chip" data-rango="semana">Esta semana</span>
+        <span class="chip" data-rango="mes">Este mes</span>
+        <span class="chip" data-rango="mesAnterior">Mes anterior</span>
+        <span class="chip" data-rango="anio">Este anio</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tarjetas" id="tarjetas"></div>
+
+  <div class="panel" style="margin-top:16px">
+    <div class="fila" style="margin-bottom:10px">
+      <strong id="conteoSel">0 ventas seleccionadas</strong>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="sec" id="btnTodas">Seleccionar todas</button>
+        <button class="sec" id="btnNinguna">Limpiar seleccion</button>
+        <button class="fan" id="btnExcel">Excel (.xlsx)</button>
+        <button class="sec" id="btnCSV">CSV</button>
+        <button class="sec" id="btnPDF">Imprimir / PDF</button>
+      </div>
+    </div>
+    <div class="tabla-wrap">
+      <table id="tabla">
+        <thead><tr>
+          <th><input type="checkbox" id="chkAll"></th>
+          <th data-ord="fecha">Fecha</th>
+          <th data-ord="hora">Hora</th>
+          <th data-ord="factura">Factura</th>
+          <th data-ord="cliente">Cliente</th>
+          <th data-ord="rtn">RTN</th>
+          <th class="n" data-ord="articulos">Art.</th>
+          <th class="n" data-ord="baseGravada">Base gravada</th>
+          <th class="n" data-ord="impuesto">Impuesto</th>
+          <th class="n" data-ord="exento">Exento</th>
+          <th class="n" data-ord="baseExonerada">Exonerado</th>
+          <th class="n" data-ord="descuento">Descuento</th>
+          <th class="n" data-ord="total">Total</th>
+          <th data-ord="estado">Estado</th>
+        </tr></thead>
+        <tbody id="cuerpo"><tr><td colspan="14" style="padding:22px;text-align:center;color:#64748b">Elige un periodo y pulsa "Cargar ventas".</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div id="imprimible"></div>
+
+<dialog id="dlgConfig">
+  <div class="cab">Configuracion</div>
+  <form id="formConfig">
+    <div class="cuerpo">
+      <div class="full"><label>Nombre de la empresa</label><input name="nombre" required></div>
+      <div><label>RTN</label><input name="rtn"></div>
+      <div><label>Telefono</label><input name="telefono"></div>
+      <div class="full"><label>Direccion</label><input name="direccion"></div>
+      <div class="full"><label>CAI</label><input name="cai"></div>
+      <div><label>Rango autorizado desde</label><input name="rangoDesde"></div>
+      <div><label>Rango autorizado hasta</label><input name="rangoHasta"></div>
+      <div><label>Moneda</label><input name="moneda"></div>
+      <div><label>Tasa por defecto (%)</label><input name="tasaPorDefecto" type="number" step="0.01"></div>
+      <div class="full"><label>Los precios de RMS incluyen impuesto</label>
+        <select name="preciosIncluyenImpuesto"><option value="true">Si (precio con impuesto incluido)</option><option value="false">No (precio sin impuesto)</option></select>
+      </div>
+      <div class="full"><label>Tasas disponibles (codigo | nombre | %), una por linea</label>
+        <textarea name="tasas" rows="3" style="width:100%;font:inherit;padding:8px;border:1px solid var(--linea);border-radius:7px" placeholder="ISV15 | ISV 15% | 15"></textarea></div>
+    </div>
+    <div class="pie">
+      <button type="button" class="sec" id="cerrarConfig">Cancelar</button>
+      <button type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

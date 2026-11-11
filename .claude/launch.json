@@ -16,6 +16,14 @@
         "gabys-analytics/src/server.js"
       ],
       "port": 4000
+    },
+    {
+      "name": "libro-ventas",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "libro-ventas/src/server.js"
+      ],
+      "port": 4100
     }
   ]
 }

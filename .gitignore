@@ -39,3 +39,8 @@ desktop.ini
 .claude/cache-img/
 .claude/settings.local.json
 .claude/skills/
+
+# Libro de ventas
+libro-ventas/node_modules/
+libro-ventas/cache/
+libro-ventas/reportes/
