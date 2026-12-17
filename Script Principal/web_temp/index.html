@@ -2007,6 +2007,8 @@ function patronComodin(clave) {
   return new RegExp('^' + partes.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^\\s]{1,2}') + '$');
 }
 
+function hayExistencia(p) { return parseFloat((p.cantidad || '').toString().trim()) >= 1; }
+
 function quitarRepetidos(lista) {
   const MANUALES = ['subcategoria', 'descripcion', 'emoji', 'imagen'];
   const fusionar = (dest, orig) => MANUALES.forEach(c => {
@@ -2016,8 +2018,14 @@ function quitarRepetidos(lista) {
   lista.forEach(p => {
     if (esSospechoso(p.nombre)) { dudosos.push(p); return; }
     const c = claveProducto(p.nombre);
-    if (porClave[c] === undefined) { porClave[c] = buenos.length; buenos.push(p); }
-    else fusionar(buenos[porClave[c]], p);     // repetido exacto: vale el primero
+    if (porClave[c] === undefined) { porClave[c] = buenos.length; buenos.push(p); return; }
+    // Repetido (mismo nombre salvo mayúsculas o espacios de más: en RMS son
+    // códigos distintos). Vale el que tiene existencia: antes valía siempre
+    // el primero, y si ese estaba agotado la página mostraba su precio viejo
+    // o escondía el producto aunque el otro código sí tuviera piezas.
+    const i = porClave[c], prev = buenos[i];
+    if (!(hayExistencia(prev)) && hayExistencia(p)) { fusionar(p, prev); buenos[i] = p; }
+    else fusionar(prev, p);
   });
   dudosos.forEach(p => {
     const c = claveProducto(p.nombre);

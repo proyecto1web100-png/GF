@@ -289,9 +289,18 @@ $queryProductos = @"
 -- Si ninguno tiene existencia, gana igual el de ingreso mas reciente.
 -- Antes se usaba MAX(Price) y la web publicaba el precio del codigo agotado,
 -- casi siempre mas caro que el articulo que de verdad estaba en la tienda.
+-- El precio es el que cobra la caja HOY: si el articulo tiene una oferta
+-- vigente en RMS se publica el precio de oferta. Antes se mandaba siempre
+-- i.Price y la pagina quedaba mas cara que la caja mientras durara la oferta.
+-- SaleType en RMS: 0 = sin oferta, 1 = siempre en oferta, 2 = oferta por fechas.
 WITH base AS (
     SELECT i.Description,
-           i.Price,
+           CASE WHEN i.SalePrice > 0 AND i.SalePrice < i.Price AND
+                     (i.SaleType = 1 OR
+                      (i.SaleType = 2
+                       AND (i.SaleStartDate IS NULL OR i.SaleStartDate < DATEADD(dd, DATEDIFF(dd, 0, GETDATE()) + 1, 0))
+                       AND (i.SaleEndDate   IS NULL OR i.SaleEndDate  >= DATEADD(dd, DATEDIFF(dd, 0, GETDATE()), 0))))
+                THEN i.SalePrice ELSE i.Price END AS Price,
            i.DepartmentID,
            (i.Quantity - ISNULL(i.QuantityCommitted, 0)) AS disponible,
            ROW_NUMBER() OVER (
