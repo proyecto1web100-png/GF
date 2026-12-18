@@ -319,6 +319,14 @@ select.cell-input:focus{background-color:var(--dark-3)}
 }
 .setting-input:focus,.setting-select:focus,.setting-textarea:focus{border-color:var(--gold);background:rgba(201,168,76,0.025)}
 .setting-textarea{resize:vertical;min-height:80px}
+.horario-dias{display:grid;gap:0.45rem}
+.horario-dia{display:grid;grid-template-columns:7.5rem 1fr 1fr;gap:0.5rem;align-items:center}
+.horario-dia label{font-size:0.72rem;color:var(--text);display:flex;align-items:center;gap:0.45rem;cursor:pointer}
+.horario-dia input[type=time]{padding:0.45rem 0.5rem}
+.horario-dia.cerrado input[type=time]{opacity:0.3;pointer-events:none}
+.horario-check{display:flex;align-items:center;gap:0.5rem;font-size:0.72rem;color:var(--text);cursor:pointer;margin-top:0.6rem}
+.horario-preview{margin-top:1rem;padding:0.7rem 0.9rem;background:rgba(201,168,76,0.06);border:1px solid rgba(201,168,76,0.15);font-size:0.68rem;color:var(--text-muted);line-height:1.6}
+.horario-preview strong{color:var(--gold);font-weight:500}
 .setting-select{cursor:pointer;appearance:none;-webkit-appearance:none}
 .color-row{display:flex;align-items:center;gap:0.8rem}
 .color-input{width:44px;height:36px;border:1px solid rgba(201,168,76,0.2);background:none;cursor:pointer;padding:2px;border-radius:var(--radius)}
@@ -778,7 +786,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
             <div class="settings-card-sub">Datos que aparecen en la sección de contacto</div>
             <div class="setting-row"><span class="setting-label">Nombre de la tienda</span><input class="setting-input" id="storeName" value="Gaby's Fashion"></div>
             <div class="setting-row"><span class="setting-label">Número de WhatsApp (con código de país)</span><input class="setting-input" id="storeWA" value="50499340530"></div>
-            <div class="setting-row"><span class="setting-label">Horario de atención</span><input class="setting-input" id="storeHours" value="Lun – Sáb · 9am–7pm"></div>
+            <input type="hidden" id="storeHours" value="Lun – Sáb · 9am–7pm">
             <div class="setting-row"><span class="setting-label">Dirección (opcional)</span><input class="setting-input" id="storeAddress" placeholder="Ej: San Pedro Sula, Cortés"></div>
             <div class="setting-row"><span class="setting-label">Instagram (opcional)</span><input class="setting-input" id="storeIG" placeholder="@gabysfashion o https://instagram.com/gabysfashion"></div>
             <div class="setting-row"><span class="setting-label">Facebook (opcional)</span><input class="setting-input" id="storeFB" placeholder="facebook.com/gabysfashion o https://..."></div>
@@ -788,6 +796,24 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
               El <strong style="color:var(--gold);">enlace de la comunidad</strong> se usa en el mensaje de bienvenida que pregunta al cliente si ya está en el grupo. Copialo desde WhatsApp → Comunidad → Invitar (empieza con <em>chat.whatsapp.com/</em>).
             </div>
             <button class="save-settings-btn" onclick="saveSettings()">Guardar información</button>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">Horario</div>
+            <div class="settings-card-sub">Lo que la tienda muestra como "Abierto / Cerrado" arriba, en el menú y en Contacto. Se actualiza solo con la hora de Honduras.</div>
+            <div id="horarioDias" class="horario-dias"></div>
+            <div class="setting-row" style="margin-top:1rem"><span class="setting-label">Aviso especial (opcional)</span><input class="setting-input" id="horarioAviso" placeholder="Ej: 24 y 31 de diciembre cerramos a las 3pm"></div>
+            <label class="horario-check"><input type="checkbox" id="horarioCerrado"> Cerrado temporalmente (vacaciones, inventario…)</label>
+            <div class="horario-preview">La tienda mostrará: <strong id="horarioPreview"></strong></div>
+            <button class="save-settings-btn" onclick="saveSettings()">Guardar horario</button>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">Descuento web</div>
+            <div class="settings-card-sub">Rebaja a todos los precios de la tienda en línea, solo para pedidos desde la página. Mientras está activo reemplaza a los descuentos por producto.</div>
+            <label class="horario-check"><input type="checkbox" id="promoWebActiva" checked> Descuento web activo</label>
+            <div class="setting-row" style="margin-top:1rem"><span class="setting-label">Porcentaje de descuento</span><input class="setting-input" id="promoWebPct" type="number" min="1" max="70" step="1" value="20"></div>
+            <button class="save-settings-btn" onclick="saveSettings()">Guardar descuento</button>
           </div>
 
           <div class="settings-card">
@@ -1989,7 +2015,74 @@ function applyImage(){
 }
 
 // ── SETTINGS ─────────────────────────────────────────────────
+// ── HORARIO ──────────────────────────────────────────────────
+// Se guarda en la clave "horario" de la hoja Config como JSON:
+//   { dias: [null | ["09:00","19:00"], ...] (0 = domingo), aviso, cerrado }
+// La tienda lo lee y calcula sola si está abierta (hora de Honduras).
+const H_DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const H_CORTO = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const H_DEFECTO = { dias: [null, ['09:00','19:00'], ['09:00','19:00'], ['09:00','19:00'], ['09:00','19:00'], ['09:00','19:00'], ['09:00','19:00']], aviso: '', cerrado: false };
+
+function horarioPintarForm(h) {
+  h = (h && Array.isArray(h.dias) && h.dias.length === 7) ? h : H_DEFECTO;
+  const cont = document.getElementById('horarioDias');
+  if (!cont) return;
+  cont.innerHTML = [1,2,3,4,5,6,0].map(d => {
+    const r = h.dias[d];
+    return `<div class="horario-dia${r ? '' : ' cerrado'}" data-dia="${d}">
+      <label><input type="checkbox" ${r ? 'checked' : ''} onchange="this.closest('.horario-dia').classList.toggle('cerrado', !this.checked); horarioPreview()"> ${H_DIAS[d]}</label>
+      <input class="setting-input" type="time" value="${r ? r[0] : '09:00'}" oninput="horarioPreview()" aria-label="${H_DIAS[d]} abre">
+      <input class="setting-input" type="time" value="${r ? r[1] : '19:00'}" oninput="horarioPreview()" aria-label="${H_DIAS[d]} cierra">
+    </div>`;
+  }).join('');
+  document.getElementById('horarioAviso').value = h.aviso || '';
+  document.getElementById('horarioCerrado').checked = !!h.cerrado;
+  horarioPreview();
+}
+
+function horarioLeerForm() {
+  const dias = [null, null, null, null, null, null, null];
+  document.querySelectorAll('#horarioDias .horario-dia').forEach(fila => {
+    const d = +fila.dataset.dia;
+    const [chk] = fila.querySelectorAll('input[type=checkbox]');
+    const [abre, cierra] = fila.querySelectorAll('input[type=time]');
+    if (chk.checked && abre.value && cierra.value) dias[d] = [abre.value, cierra.value];
+  });
+  return { dias, aviso: document.getElementById('horarioAviso').value.trim(), cerrado: document.getElementById('horarioCerrado').checked };
+}
+
+function horaBonitaPanel(hhmm) {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm');
+}
+
+// Mismo resumen que muestra la tienda: "Lun – Sáb · 9am–7pm"
+function horarioResumen(h) {
+  if (h.cerrado) return 'Cerrado temporalmente';
+  const grupos = [];
+  [1,2,3,4,5,6,0].forEach(d => {
+    const r = h.dias[d], clave = r ? r.join('-') : '';
+    const ult = grupos[grupos.length - 1];
+    if (ult && ult.clave === clave) ult.hasta = d; else grupos.push({ clave, desde: d, hasta: d, r });
+  });
+  const txt = grupos.filter(g => g.r).map(g =>
+    (g.desde === g.hasta ? H_CORTO[g.desde] : H_CORTO[g.desde] + ' – ' + H_CORTO[g.hasta]) + ' · ' + horaBonitaPanel(g.r[0]) + '–' + horaBonitaPanel(g.r[1])
+  ).join(' / ') || 'Consultar horario';
+  return txt + (h.aviso ? ' · ' + h.aviso : '');
+}
+
+function horarioPreview() {
+  const h = horarioLeerForm();
+  const el = document.getElementById('horarioPreview');
+  if (el) el.textContent = horarioResumen(h);
+  const sh = document.getElementById('storeHours');
+  if (sh) sh.value = horarioResumen(h);
+  const malos = h.dias.filter(r => r && r[0] >= r[1]).length;
+  if (malos && el) el.textContent += '  (revisá: hay un día que cierra antes de abrir)';
+}
+
 function saveSettings() {
+  horarioPreview();
   const cfg = {
     colorGold:    document.getElementById('colorGold').value,
     colorBg:      document.getElementById('colorBg').value,
@@ -2013,6 +2106,9 @@ function saveSettings() {
     storeIG:      document.getElementById('storeIG').value,
     storeFB:      document.getElementById('storeFB').value,
     waCommunity:  document.getElementById('waCommunity').value,
+    horario:        JSON.stringify(horarioLeerForm()),
+    promoWebActiva: document.getElementById('promoWebActiva').checked,
+    promoWebPct:    document.getElementById('promoWebPct').value,
     waMsgProduct: document.getElementById('waMsgProduct').value,
     waMsgGeneral: document.getElementById('waMsgGeneral').value,
     footerText:   document.getElementById('footerText').value,
@@ -2029,16 +2125,32 @@ function saveSettings() {
   setStatus('✅ Configuración guardada correctamente.', 'success');
 }
 
+// Primero lo guardado en este navegador (aparece al instante) y después lo
+// que de verdad tiene la hoja Config. Antes solo se leía el navegador: en
+// otra computadora el panel mostraba los valores de fábrica y, al tocar
+// "Guardar", pisaba el WhatsApp/Instagram reales con esos valores.
+function aplicarSettings(cfg) {
+  Object.keys(cfg).forEach(k => {
+    if (k === 'horario') return;
+    const el = document.getElementById(k);
+    if (!el || el.type === 'file') return;
+    const v = cfg[k];
+    if (el.type === 'checkbox') el.checked = (v === true || String(v).toLowerCase() === 'true');
+    else { el.value = v == null ? '' : v; if (el.type==='color') { const hex=document.getElementById(k+'Hex'); if(hex) hex.value=v; } }
+  });
+  if (cfg.horario) {
+    try { horarioPintarForm(typeof cfg.horario === 'string' ? JSON.parse(cfg.horario) : cfg.horario); } catch (e) {}
+  }
+}
+
 function loadSettings() {
-  try {
-    const cfg = JSON.parse(localStorage.getItem('gabys_config')||'{}');
-    Object.keys(cfg).forEach(k => {
-      const el = document.getElementById(k);
-      if (!el) return;
-      if (el.type === 'checkbox') el.checked = cfg[k];
-      else { el.value = cfg[k]; if (el.type==='color') { const hex=document.getElementById(k+'Hex'); if(hex) hex.value=cfg[k]; } }
-    });
-  } catch(e){}
+  horarioPintarForm(null);
+  try { aplicarSettings(JSON.parse(localStorage.getItem('gabys_config')||'{}')); } catch(e){}
+  fetchGViz('Config', true).then(filas => {
+    const cfg = {};
+    filas.forEach(r => { if (r.clave) cfg[r.clave.toString().trim()] = r.valor; });
+    aplicarSettings(cfg);
+  }).catch(() => {});
 }
 
 function changePassword() {
