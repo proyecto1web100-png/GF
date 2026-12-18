@@ -1,8 +1,13 @@
 # ============================================================
-#  GABY'S FASHION - Lanzador diario de la sincronizacion
-#  Lo ejecuta la tarea programada al encender / iniciar sesion.
-#  Regla: solo corre UNA vez por dia (la primera vez del dia).
+#  GABY'S FASHION - Lanzador de la sincronizacion
+#  Lo ejecuta la tarea programada: al iniciar sesion y luego cada 2 horas
+#  mientras la PC este encendida.
+#  Regla: no sincroniza si la ultima sincronizacion BUENA fue hace menos
+#  de $HORAS_MINIMAS horas (por si la tarea se dispara dos veces seguidas).
+#  Si una sincronizacion falla, la siguiente vuelta lo reintenta.
 # ============================================================
+
+$HORAS_MINIMAS = 1.5
 
 $base    = $PSScriptRoot
 $stamp   = Join-Path $base "ultima_sync_diaria.txt"
@@ -14,15 +19,19 @@ function Write-DiarioLog($msg) {
     Add-Content -Path $logFile -Value $line
 }
 
-$hoy = Get-Date -Format "yyyy-MM-dd"
-
-# 1) Si ya se corrio hoy, no hacer nada
+# 1) Si la ultima sincronizacion buena fue hace poco, no hacer nada.
+#    El archivo guarda fecha y hora ("2026-12-17 14:05:00"). Si trae solo la
+#    fecha (version anterior), cuenta como sincronizado a las 00:00 de ese dia.
 if (Test-Path $stamp) {
     $ultima = (Get-Content $stamp -TotalCount 1)
-    if ($ultima) { $ultima = $ultima.Trim() }
-    if ($ultima -eq $hoy) {
-        Write-DiarioLog "Ya se sincronizo hoy ($hoy). Se omite esta ejecucion."
-        exit 0
+    $cuando = [DateTime]::MinValue
+    if ($ultima -and [DateTime]::TryParseExact($ultima.Trim(), [string[]]@('yyyy-MM-dd HH:mm:ss', 'yyyy-MM-dd'),
+            [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$cuando)) {
+        $horas = ((Get-Date) - $cuando).TotalHours
+        if ($horas -ge 0 -and $horas -lt $HORAS_MINIMAS) {
+            Write-DiarioLog ("Ultima sincronizacion hace " + [math]::Round($horas * 60) + " min. Se omite esta ejecucion.")
+            exit 0
+        }
     }
 }
 
@@ -40,7 +49,7 @@ if (-not $script) {
 }
 
 # 3) Ejecutar la sincronizacion
-Write-DiarioLog ("Iniciando sincronizacion diaria con: " + [IO.Path]::GetFileName($script))
+Write-DiarioLog ("Iniciando sincronizacion con: " + [IO.Path]::GetFileName($script))
 $exit = 0
 try {
     & $script
@@ -51,13 +60,15 @@ try {
     $exit = 1
 }
 
-# 4) Marcar el dia solo si termino bien.
-#    Si fallo, se volvera a intentar en el siguiente encendido.
+# 4) Guardar la hora solo si termino bien.
+#    Si fallo, se vuelve a intentar en la siguiente vuelta (2 horas) o al
+#    proximo encendido.
 if ($exit -eq 0) {
-    Set-Content -Path $stamp -Value $hoy -Encoding ASCII
-    Write-DiarioLog "Sincronizacion diaria completada. Marcada la fecha $hoy."
+    $ahora = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    Set-Content -Path $stamp -Value $ahora -Encoding ASCII
+    Write-DiarioLog "Sincronizacion completada a las $ahora."
 } else {
-    Write-DiarioLog ("La sincronizacion termino con codigo " + $exit + ". No se marca el dia; se reintentara en el proximo encendido.")
+    Write-DiarioLog ("La sincronizacion termino con codigo " + $exit + ". Se reintentara en la siguiente vuelta.")
 }
 
 exit $exit
