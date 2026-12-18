@@ -450,7 +450,7 @@ function aplicarBloqueos() {
 }
 
 // ── Historial y guardado ──────────────────────────────────────
-function jsonActual() { return JSON.stringify(cv.toJSON(PROPS)); }
+function jsonActual() { const o = cv.toJSON(PROPS); o.gfW = W; o.gfH = H; return JSON.stringify(o); }
 function snapDeb() { clearTimeout(tSnap); tSnap = setTimeout(() => snap(), 250); }
 function snap(forzar) {
   if (cargando || !cv) return;
@@ -463,6 +463,7 @@ function snap(forzar) {
   programarGuardado();
 }
 function cargarJSON(j) {
+  try { const o = typeof j === 'string' ? JSON.parse(j) : j; if (o && o.gfW && o.gfH && (o.gfW !== W || o.gfH !== H)) { tamano(o.gfW, o.gfH); if (tab === 'fondo') pintarSide(); } } catch (e) { /* JSON viejo sin tamaño */ }
   return new Promise(res => {
     cargando = true;
     cv.loadFromJSON(j, () => {
@@ -707,15 +708,44 @@ function setFondo(k, v) {
   else if (k === 'grad') { const g = Object.assign({ c1: '#C9A84C', c2: '#0A0A0A', ang: 90 }, fo.gfGrad || {}, v); ponerGradiente(fo, g.c1, g.c2, g.ang); }
   cv.requestRenderAll(); snapDeb(); if (tab === 'fondo') pintarSide();
 }
-function cambiarTamano(w, h) {
+// Cambiar de formato. Siempre se calcula desde el diseño "original" (el de antes del primer
+// cambio de una serie), así ir y volver entre formatos no lo va achicando cada vez.
+// Las posiciones se reparten (a medias) en el formato nuevo y los tamaños usan la escala menor
+// (nada queda cortado); los fondos se estiran o cubren el lienzo completo.
+let baseTam = null;
+async function cambiarTamano(w, h) {
   w = Math.max(100, Math.min(4000, Math.round(w))); h = Math.max(100, Math.min(4000, Math.round(h)));
-  const k = Math.min(w / W, h / H), dx = (w - W * k) / 2, dy = (h - H * k) / 2;
+  if (w === W && h === H) return;
   cv.discardActiveObject();
+  // si se editó algo desde el último cambio de formato, ese pasa a ser el nuevo original
+  if (!baseTam || hist[hi] !== baseTam.ultimo) baseTam = { w: W, h: H, json: jsonActual() };
+  else if (baseTam.w === w && baseTam.h === h) { tamano(w, h); await cargarJSON(baseTam.json); snap(); pintarSide(); baseTam.ultimo = hist[hi]; return; }
+  else await cargarJSON(baseTam.json);
+  const W0 = baseTam.w, H0 = baseTam.h, kx = w / W0, ky = h / H0, k = Math.min(kx, ky);
+  // reparto intermedio: ni todo amontonado en el centro ni separado de punta a punta
+  const mx = Math.sqrt(k * kx), my = Math.sqrt(k * ky);
   cv.getObjects().forEach(o => {
-    if (o.gfRole === 'fondo') { o.set({ width: w, height: h, left: 0, top: 0 }); if (o.gfGrad) ponerGradiente(o, o.gfGrad.c1, o.gfGrad.c2, o.gfGrad.ang); return; }
-    o.set({ left: o.left * k + dx, top: o.top * k + dy, scaleX: o.scaleX * k, scaleY: o.scaleY * k }); o.setCoords();
+    if (o.gfRole === 'fondo') { o.set({ width: w, height: h, left: 0, top: 0, scaleX: 1, scaleY: 1 }); if (o.gfGrad) ponerGradiente(o, o.gfGrad.c1, o.gfGrad.c2, o.gfGrad.ang); return; }
+    const br = o.getBoundingRect(true, true);
+    const cubre = br.width >= W0 * 0.9 && br.height >= H0 * 0.9;
+    if (cubre && o.type === 'image') { encajar(o, 0, 0, w, h, true); o.setCoords(); return; }   // foto de fondo: cubre todo
+    if (cubre) {                                                                                  // viñetas, capas de color: se estiran
+      o.set({ left: o.left * kx, top: o.top * ky, scaleX: o.scaleX * kx, scaleY: o.scaleY * ky }); o.setCoords(); return;
+    }
+    const c = o.getCenterPoint();
+    o.set({ scaleX: o.scaleX * k, scaleY: o.scaleY * k }); o.setCoords();
+    o.setPositionByOrigin(new fabric.Point(w / 2 + (c.x - W0 / 2) * mx, h / 2 + (c.y - H0 / 2) * my), 'center', 'center');
+    // que nada quede afuera
+    const b = o.getBoundingRect(true, true);
+    let dx = 0, dy = 0;
+    if (b.width <= w) { if (b.left < 0) dx = -b.left; else if (b.left + b.width > w) dx = w - b.left - b.width; }
+    if (b.height <= h) { if (b.top < 0) dy = -b.top; else if (b.top + b.height > h) dy = h - b.top - b.height; }
+    if (dx || dy) o.set({ left: o.left + dx, top: o.top + dy });
+    o.setCoords();
   });
-  tamano(w, h); snap(); pintarSide();
+  tamano(w, h); cv.requestRenderAll(); snap(); pintarSide();
+  baseTam.ultimo = hist[hi];
+  aviso('Formato cambiado. Si querés que el estilo se rearme para este tamaño, tocalo de nuevo en Plantillas. Ctrl+Z vuelve al anterior.');
 }
 function filtros(o) {
   const F = fabric.Image.filters, fx = o.gfFx || {}, l = [];
