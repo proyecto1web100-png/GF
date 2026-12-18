@@ -5,6 +5,10 @@
   publish = "Script Principal/web_temp"
   command = ""
 
+# Funciones (fondos con IA del editor). Las claves van en variables de entorno.
+[functions]
+  directory = "netlify/functions"
+
 # Rutas desconocidas -> la tienda. Los archivos existentes se sirven directo,
 # así que el panel (gf-panel-7x9k2m.html) y admin.html siguen accesibles.
 [[redirects]]
@@ -18,3 +22,18 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Panel: aislamiento de origen para que la IA del editor de imágenes use todos
+# los núcleos del procesador (sin esto corre en uno solo y tarda 5× más).
+# "credentialless" deja seguir cargando fotos y scripts de otros sitios.
+[[headers]]
+  for = "/gf-panel-7x9k2m.html"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "credentialless"
+
+[[headers]]
+  for = "/gf-panel-7x9k2m"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "credentialless"

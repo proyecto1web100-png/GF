@@ -558,8 +558,10 @@ async function importar(file) {
 }
 
 // ── Exportar imagen ───────────────────────────────────────────
-function descargar() {
-  modal(`<div class="ged-mh"><b>Descargar imagen</b><span>${W} × ${H} px</span></div>
+function descargar(sinRevisar) {
+  let rev = '';
+  if (sinRevisar !== true) { try { const R = revisarCalidad(), n = R.lista.filter(x => x.nivel !== 'info').length; if (n) rev = `<div class="ged-revbar">⚠️ La revisión encontró ${n} detalle(s) para mejorar (${R.puntaje}/100). <button onclick="GFED.verRevision()">Ver</button></div>`; } catch (e) { console.warn(e); } }
+  modal(`<div class="ged-mh"><b>Descargar imagen</b><span>${W} × ${H} px</span></div>${rev}
     <div class="ged-form">
       <label>Formato <select id="gedFmt"><option value="png">PNG (mejor calidad)</option><option value="jpeg">JPG (más liviano, ideal WhatsApp)</option></select></label>
       <label>Tamaño <select id="gedMul"><option value="1">Completo (${W}×${H})</option><option value="0.5">Mitad (${Math.round(W / 2)}×${Math.round(H / 2)})</option><option value="2">Doble (${W * 2}×${H * 2})</option></select></label>
@@ -899,6 +901,8 @@ function pintarProps() {
       <div class="ged-fondoia">
         <button class="prim" onclick="GFED.quitarFondoIA()">✨ Quitar fondo (IA)</button>
         <button onclick="GFED.retocarFondo()">🖌 Retocar fondo</button>
+        <button onclick="GFED.mejorarNitidez()" title="Agranda ×4 y define fotos chicas o borrosas">🔍 Mejorar nitidez</button>
+        <button onclick="GFED.borradorMagico()" title="Pintá letras, etiquetas o manchas y la IA las quita">🪄 Borrador mágico</button>
         ${o.gfSrcOrig ? '<button class="ged-link" onclick="GFED.restaurarOriginal()">Volver a la foto original</button>' : ''}
       </div>
       ${rango('Quitar fondo blanco', "GFED.setFx.bind(null,'quitar')", fx.quitar || 0, 0, 0.5, 0.01)}
@@ -951,11 +955,23 @@ function reemplazarFoto() {
 // la caché del navegador. Retoque manual: pincel borrar/restaurar y varita.
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 const MODELO_FONDO = 'onnx-community/ormbg-ONNX';
+// Con el aislamiento de origen (cabeceras COOP/COEP del panel en netlify.toml) la IA usa
+// todos los núcleos del procesador; y corre en segundo plano para que la página no se trabe.
+let tfListo = null;
+function cargarTF() {
+  if (!tfListo) tfListo = import(TRANSFORMERS_URL).then(tf => {
+    const w = tf.env.backends.onnx.wasm;
+    w.proxy = true;
+    if (self.crossOriginIsolated) w.numThreads = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
+    return tf;
+  }).catch(e => { tfListo = null; throw e; });
+  return tfListo;
+}
 let quitaFondo = null;
 async function cargarQuitaFondo() {
   if (quitaFondo) return quitaFondo;
   aviso('Preparando la herramienta…', 'loading');
-  const tf = await import(TRANSFORMERS_URL);
+  const tf = await cargarTF();
   const vistos = {};
   quitaFondo = await tf.pipeline('background-removal', MODELO_FONDO, {
     dtype: 'q8', device: 'wasm',
@@ -1049,6 +1065,7 @@ async function retocarFondo() {
         <button data-m="borrar" title="Pincel que borra">🧽 Borrar</button>
         <button data-m="restaurar" title="Pincel que devuelve la foto original">🖌 Restaurar</button>
         <button data-m="varita" title="Toca un color: borra lo parecido que esté pegado">🪄 Varita</button>
+        <button data-m="tocar" title="Tocá el producto y la IA lo separa. Clic derecho marca lo que no es producto">👆 Tocar producto</button>
       </div>
       <label>Pincel <input type="range" id="rtTam" min="2" max="${Math.round(Math.max(W2, H2) * 0.2)}" value="${RT.tam}"></label>
       <label>Dureza <input type="range" id="rtDur" min="0" max="1" step="0.05" value="${RT.dureza}"></label>
@@ -1065,7 +1082,7 @@ async function retocarFondo() {
   const st = $('rtStage');
   const z = Math.min((st.clientWidth - 30) / W2, (st.clientHeight - 30) / H2, 2);
   vis.width = Math.round(W2 * z); vis.height = Math.round(H2 * z); RT.z = z; RT.vis = vis;
-  const modo = mm => { RT.modo = mm; m.querySelectorAll('#rtModos button').forEach(b => b.classList.toggle('on', b.dataset.m === mm)); vis.style.cursor = mm === 'varita' ? 'crosshair' : 'none'; };
+  const modo = mm => { RT.modo = mm; m.querySelectorAll('#rtModos button').forEach(b => b.classList.toggle('on', b.dataset.m === mm)); vis.style.cursor = mm === 'varita' || mm === 'tocar' ? 'crosshair' : 'none'; if (mm === 'tocar') prepararToque().catch(e => aviso('No se pudo preparar la selección: ' + (e.message || e), 'error')); };
   modo('borrar');
   m.querySelectorAll('#rtModos button').forEach(b => b.onclick = () => modo(b.dataset.m));
   $('rtTam').oninput = e => { RT.tam = +e.target.value; pintarRet(); };
@@ -1086,7 +1103,9 @@ async function retocarFondo() {
     } catch (e) { aviso('No se pudo usar la IA: ' + (e.message || e), 'error'); }
   };
   const pos = e => { const r = vis.getBoundingClientRect(); return { x: (e.clientX - r.left) / RT.z, y: (e.clientY - r.top) / RT.z }; };
+  vis.oncontextmenu = e => e.preventDefault();
   vis.onpointerdown = e => {
+    if (RT.modo === 'tocar') { const p = pos(e); tocarPunto(p.x, p.y, e.button !== 2); return; }
     vis.setPointerCapture(e.pointerId);
     const p = pos(e); guardarPaso();
     if (RT.modo === 'varita') { varita(p.x, p.y); pintarRet(); return; }
@@ -1159,7 +1178,7 @@ function pintarRet() {
   // lo borrado se ve tenue para saber qué se puede restaurar
   if (RT.modo === 'restaurar') { g.globalAlpha = 0.18; g.drawImage(RT.base, 0, 0, v.width, v.height); g.globalAlpha = 1; }
   g.drawImage(compuesto(), 0, 0, v.width, v.height);
-  if (RT.cursor && RT.modo !== 'varita') {
+  if (RT.cursor && RT.modo !== 'varita' && RT.modo !== 'tocar') {
     g.beginPath(); g.arc(RT.cursor.x * RT.z, RT.cursor.y * RT.z, RT.tam / 2 * RT.z, 0, Math.PI * 2);
     g.strokeStyle = '#000'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
   }
@@ -2072,6 +2091,12 @@ function pintarSide() {
       colorCtl('Color 2', '', (g && g.c2) || '#0A0A0A', 'GFED.fondoC2(') +
       rango('Ángulo', "GFED.fondoAng", (g && g.ang) || 90, 0, 360, 5) +
       `<label class="ged-subir sec">⇧ Imagen de fondo<input type="file" accept="image/*" hidden onchange="GFED.subirImagenes(this.files, true);this.value=''"></label>
+      <div class="ged-sh2">Fondo con IA ✨</div>
+      <p class="ged-nota">Crea una escena de foto de estudio detrás de tus productos (va debajo de todo, así los productos quedan encima). Usa la cuota gratis de Cloudflare.</p>
+      <div class="ged-escenas">${ESCENAS.map((e, i) => `<button onclick="GFED.generarFondo(${i})">${e[0]}</button>`).join('')}</div>
+      <label class="ged-f"><span>O describilo (mejor en inglés)</span><input id="gedFondoTxt" placeholder="ej: pink flowers on a white table"></label>
+      <button class="ged-link" onclick="GFED.generarFondo(-1)">Generar con mi descripción</button>
+      ${localStorage.getItem('gf_ed_clave_ia') ? '<button class="ged-link" onclick="GFED.olvidarClaveIA()">Olvidar la clave en este equipo</button>' : ''}
       <div class="ged-sh2">Tamaño del diseño</div>
       <div class="ged-lista">${TAMANOS.map(t => `<button class="${t.w === W && t.h === H ? 'on' : ''}" onclick="GFED.cambiarTamano(${t.w},${t.h})">${t.n} <span>${t.w}×${t.h}</span></button>`).join('')}</div>
       <div class="ged-2"><label class="ged-f"><span>Ancho</span><input type="number" id="gedTw" value="${W}" min="100" max="4000"></label><label class="ged-f"><span>Alto</span><input type="number" id="gedTh" value="${H}" min="100" max="4000"></label></div>
@@ -2135,6 +2160,7 @@ function construirUI() {
     <span class="ged-sep"></span>
     <button data-a="nuevoMenu">Nuevo</button><button data-a="verDisenos">Mis diseños</button><button data-a="guardarCopia" class="ged-hide-m">Guardar copia</button>
     <button data-a="verProps" class="ged-only-m">Propiedades</button>
+    <button data-a="verRevision" title="Revisa textos, fotos y bordes antes de publicar">✓ Revisar</button>
     <button class="prim" data-a="descargar">⇩ Descargar</button>
   </div>
   <div class="ged-body">
@@ -2210,6 +2236,408 @@ async function cerrar() {
   $('gfEd').classList.remove('on'); document.body.style.overflow = '';
 }
 
+// ══ Herramientas de IA extra ════════════════════════════════════
+// Todas corren en el navegador (la foto no sale del equipo), salvo los
+// fondos generados, que pasan por la función de Netlify /.netlify/functions/fondo-ia.
+// Los modelos se bajan la primera vez y quedan en la caché del navegador.
+const MODELO_NITIDEZ = 'Xenova/swin2SR-lightweight-x2-64';        // Apache 2.0
+const MODELO_TOCAR = 'Xenova/slimsam-77-uniform';                  // Apache 2.0
+const MODELO_BORRADOR = 'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx'; // Apache 2.0
+const ORT_URL = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+const IA = {};
+
+function progresoIA(nombre) {
+  const vistos = {};
+  return p => {
+    if (p.status !== 'progress' || !p.total) return;
+    vistos[p.file] = [p.loaded, p.total];
+    const l = Object.values(vistos).reduce((a, x) => a + x[0], 0), t = Object.values(vistos).reduce((a, x) => a + x[1], 0);
+    if (t > 2e6) aviso(`Descargando ${nombre}: ${Math.round(l / t * 100)}% (solo la primera vez en este equipo)`, 'loading');
+  };
+}
+// Carga un modelo de Transformers.js: prueba con la tarjeta de video y si falla usa el procesador
+async function pipelineIA(clave, tarea, modelo, nombre, opciones) {
+  if (IA[clave]) return IA[clave];
+  aviso(`Preparando ${nombre}…`, 'loading');
+  const tf = await cargarTF();
+  const intentos = [{ device: 'wasm', ...(opciones && opciones.cpu) }];
+  let ult;
+  for (const o of intentos) {
+    try {
+      const p = await tf.pipeline(tarea, modelo, { ...o, progress_callback: progresoIA(nombre) });
+      p._tf = tf; p._device = o.device; IA[clave] = p; return p;
+    } catch (e) { ult = e; console.warn(clave, o.device, e); }
+  }
+  throw ult;
+}
+function alfaDe(el, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(el, 0, 0, w, h); return c;
+}
+// Une RGB nuevo con la transparencia de la foto anterior (si tenía)
+function conAlfa(rgb, el) {
+  const out = document.createElement('canvas'); out.width = rgb.width; out.height = rgb.height;
+  const g = out.getContext('2d'); g.drawImage(rgb, 0, 0);
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(alfaDe(el, out.width, out.height), 0, 0);
+  return out;
+}
+function tieneTransparencia(el) {
+  const c = alfaDe(el, 64, 64), d = c.getContext('2d').getImageData(0, 0, 64, 64).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+  return false;
+}
+
+// ── 1. Mejorar nitidez (amplía ×4 fotos chicas o borrosas) ──
+async function mejorarNitidez() {
+  const o = activo(); if (!o || o.type !== 'image') { aviso('Elegí una foto primero.', 'error'); return; }
+  const el = o._originalElement || o.getElement(), w0 = el.naturalWidth || el.width, h0 = el.naturalHeight || el.height;
+  // La IA duplica el tamaño; con fotos de más de 700 px tardaría demasiado y ya se ven bien
+  if (Math.max(w0, h0) > 700) { aviso(`Esta foto ya tiene buena resolución (${w0}×${h0} px). La mejora de nitidez es para fotos chicas, de menos de 700 px.`, 'error'); return; }
+  try {
+    const sr = await pipelineIA('nitidez', 'image-to-image', MODELO_NITIDEZ, 'la herramienta de nitidez');
+    const ent = lienzoDe(el, 700), fondoBlanco = document.createElement('canvas');
+    fondoBlanco.width = ent.width; fondoBlanco.height = ent.height;
+    const gb = fondoBlanco.getContext('2d'); gb.fillStyle = '#FFFFFF'; gb.fillRect(0, 0, ent.width, ent.height); gb.drawImage(ent, 0, 0);
+    aviso(`Mejorando la foto… (${Math.max(w0, h0) > 500 ? 'casi un minuto' : 'unos 30 segundos'}; podés seguir trabajando)`, 'loading');
+    const t0 = performance.now();
+    const r = await sr(sr._tf.RawImage.fromCanvas(fondoBlanco));
+    const salida = (Array.isArray(r) ? r[0] : r).toCanvas();
+    const fin = tieneTransparencia(el) ? conAlfa(salida, el) : salida;
+    await reemplazarElemento(o, fin.toDataURL('image/png'));
+    console.info('nitidez', Math.round(performance.now() - t0), 'ms', salida.width, 'x', salida.height);
+    aviso(`Foto mejorada: ahora mide ${salida.width}×${salida.height} px.`);
+  } catch (e) { console.error(e); aviso('No se pudo mejorar la foto: ' + (e.message || e), 'error'); }
+}
+
+// ── 2. Tocar el producto para separarlo (SlimSAM) ──
+async function cargarTocar() {
+  if (IA.tocar) return IA.tocar;
+  aviso('Preparando la selección por toque…', 'loading');
+  const tf = await cargarTF();
+  const prog = progresoIA('la selección por toque');
+  let modelo, ult;
+  for (const device of ['wasm']) {
+    try { modelo = await tf.SamModel.from_pretrained(MODELO_TOCAR, { device, dtype: 'q8', progress_callback: prog }); break; }
+    catch (e) { ult = e; console.warn('tocar', device, e); }
+  }
+  if (!modelo) throw ult;
+  const procesador = await tf.AutoProcessor.from_pretrained(MODELO_TOCAR);
+  IA.tocar = { tf, modelo, procesador };
+  return IA.tocar;
+}
+// Prepara la foto del retoque (se hace una vez por foto)
+async function prepararToque() {
+  const { tf, modelo, procesador } = await cargarTocar();
+  if (RT.sam) return RT.sam;
+  aviso('Analizando la foto…', 'loading');
+  const ent = lienzoDe(RT.base, 1024);
+  const inputs = await procesador(tf.RawImage.fromCanvas(ent));
+  const emb = await modelo.get_image_embeddings(inputs);
+  RT.sam = { inputs, emb, puntos: [], w: ent.width, h: ent.height };
+  aviso('Listo: tocá el producto. Clic derecho marca lo que NO es producto.');
+  return RT.sam;
+}
+async function tocarPunto(x, y, positivo) {
+  try {
+    const { tf, modelo, procesador } = IA.tocar || await cargarTocar();
+    const S = await prepararToque();
+    S.puntos.push([x / RT.W2, y / RT.H2, positivo ? 1 : 0]);
+    const [rh, rw] = S.inputs.reshaped_input_sizes[0];
+    const pts = new tf.Tensor('float32', S.puntos.flatMap(p => [p[0] * rw, p[1] * rh]), [1, 1, S.puntos.length, 2]);
+    const lab = new tf.Tensor('int64', S.puntos.map(p => BigInt(p[2])), [1, 1, S.puntos.length]);
+    const out = await modelo({ ...S.emb, input_points: pts, input_labels: lab });
+    const masks = await procesador.post_process_masks(out.pred_masks, S.inputs.original_sizes, S.inputs.reshaped_input_sizes);
+    const scores = out.iou_scores.data;
+    let mejor = 0; for (let i = 1; i < scores.length; i++) if (scores[i] > scores[mejor]) mejor = i;
+    const m = masks[0], [, , mh, mw] = m.dims, datos = m.data, area = mh * mw;
+    const c = document.createElement('canvas'); c.width = mw; c.height = mh;
+    const g = c.getContext('2d'), img = g.createImageData(mw, mh);
+    for (let i = 0; i < area; i++) { const v = datos[mejor * area + i] ? 255 : 0; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; img.data[i * 4 + 3] = v; }
+    g.putImageData(img, 0, 0);
+    guardarPaso();
+    const gm = RT.mask.getContext('2d');
+    gm.globalCompositeOperation = 'copy'; gm.filter = 'blur(0.6px)'; gm.drawImage(c, 0, 0, RT.W2, RT.H2); gm.filter = 'none'; gm.globalCompositeOperation = 'source-over';
+    pintarRet();
+    aviso(S.puntos.length === 1 ? 'Seleccionado. Tocá otra parte para sumarla, o clic derecho para quitar una zona.' : `Selección con ${S.puntos.length} toques.`);
+  } catch (e) { console.error(e); aviso('No se pudo seleccionar: ' + (e.message || e), 'error'); }
+}
+
+// ── 3. Borrador mágico (LaMa: quita letras, etiquetas, manchas y rellena) ──
+async function bajarModelo(url, nombre) {
+  let cache = null;
+  try { cache = await caches.open('gf-modelos-v1'); const hit = await cache.match(url); if (hit) return new Uint8Array(await hit.arrayBuffer()); } catch (e) { cache = null; }
+  const r = await fetch(url); if (!r.ok) throw new Error('no se pudo descargar ' + nombre);
+  const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), partes = [];
+  let n = 0, ultPct = -1;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    partes.push(value); n += value.length;
+    const pct = total ? Math.round(n / total * 100) : 0;
+    if (pct !== ultPct) { ultPct = pct; aviso(`Descargando ${nombre}: ${total ? pct + '%' : Math.round(n / 1e6) + ' MB'} (solo la primera vez en este equipo)`, 'loading'); }
+  }
+  const buf = new Uint8Array(n); let o = 0; for (const p of partes) { buf.set(p, o); o += p.length; }
+  try { if (cache) await cache.put(url, new Response(buf)); } catch (e) { /* sin espacio: se baja de nuevo la próxima vez */ }
+  return buf;
+}
+async function cargarBorrador() {
+  if (IA.borrador) return IA.borrador;
+  const ort = await import(ORT_URL + 'ort.min.mjs');
+  ort.env.wasm.wasmPaths = ORT_URL;
+  ort.env.wasm.proxy = true;
+  if (self.crossOriginIsolated) ort.env.wasm.numThreads = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 4) - 1));
+  const buf = await bajarModelo(MODELO_BORRADOR, 'el borrador mágico');
+  aviso('Preparando el borrador mágico…', 'loading');
+  const sesion = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+  IA.borrador = { ort, sesion };
+  return IA.borrador;
+}
+let BM = null;
+async function borradorMagico() {
+  const o = activo(); if (!o || o.type !== 'image') { aviso('Elegí una foto primero.', 'error'); return; }
+  const el = o._originalElement || o.getElement();
+  const base = lienzoDe(el, 1600), W2 = base.width, H2 = base.height;
+  const marca = document.createElement('canvas'); marca.width = W2; marca.height = H2;
+  BM = { o, el, base, marca, W2, H2, tam: Math.round(Math.max(W2, H2) * 0.035), pila: [], pintando: false, ult: null, cursor: null, cambio: false };
+  const m = document.createElement('div'); m.id = 'gedBorr'; m.className = 'ged-ret';
+  m.innerHTML = `<div class="ged-rbar">
+      <b>Borrador mágico</b>
+      <label>Pincel <input type="range" id="bmTam" min="4" max="${Math.round(Math.max(W2, H2) * 0.15)}" value="${BM.tam}"></label>
+      <div class="ged-sp"></div>
+      <button id="bmLimpiar">Limpiar marcas</button><button id="bmDeshacer">↶ Deshacer</button>
+      <button id="bmBorrar" class="prim">✨ Borrar lo marcado</button>
+      <button id="bmCancelar">Cancelar</button><button id="bmAplicar">Aplicar</button>
+    </div>
+    <div class="ged-rstage" id="bmStage"><canvas id="bmVis"></canvas></div>
+    <div class="ged-rayuda">Pintá encima de lo que querés quitar (letras, etiquetas, manchas, objetos) y tocá "Borrar lo marcado". La IA rellena con lo que hay alrededor. Podés repetirlo.</div>`;
+  $('gfEd').appendChild(m);
+  const vis = $('bmVis'), st = $('bmStage');
+  const z = Math.min((st.clientWidth - 30) / W2, (st.clientHeight - 30) / H2, 2);
+  vis.width = Math.round(W2 * z); vis.height = Math.round(H2 * z); BM.z = z; BM.vis = vis; vis.style.cursor = 'none';
+  const cerrarBM = () => { m.remove(); BM = null; };
+  $('bmTam').oninput = e => { BM.tam = +e.target.value; pintarBM(); };
+  $('bmLimpiar').onclick = () => { BM.marca.getContext('2d').clearRect(0, 0, W2, H2); pintarBM(); };
+  $('bmDeshacer').onclick = () => { if (!BM.pila.length) return; const p = BM.pila.pop(); BM.base = p.base; BM.marca.getContext('2d').putImageData(p.marca, 0, 0); pintarBM(); };
+  $('bmCancelar').onclick = cerrarBM;
+  $('bmAplicar').onclick = async () => {
+    const { o, el, base, cambio } = BM; cerrarBM();
+    if (!cambio) return;
+    const fin = tieneTransparencia(el) ? conAlfa(base, el) : base;
+    await reemplazarElemento(o, fin.toDataURL('image/png'));
+    aviso('Listo: se borró lo marcado.');
+  };
+  $('bmBorrar').onclick = rellenarBM;
+  const pos = e => { const r = vis.getBoundingClientRect(); return { x: (e.clientX - r.left) / BM.z, y: (e.clientY - r.top) / BM.z }; };
+  const trazo = (a, b) => {
+    const g = BM.marca.getContext('2d'); g.strokeStyle = 'rgba(255,40,60,1)'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = BM.tam;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x + 0.01, b.y); g.stroke();
+  };
+  vis.onpointerdown = e => { vis.setPointerCapture(e.pointerId); const p = pos(e); BM.pintando = true; BM.ult = p; trazo(p, p); pintarBM(); };
+  vis.onpointermove = e => { const p = pos(e); BM.cursor = p; if (BM.pintando) { trazo(BM.ult, p); BM.ult = p; } pintarBM(); };
+  vis.onpointerup = vis.onpointercancel = () => { BM.pintando = false; };
+  vis.onpointerleave = () => { BM.cursor = null; pintarBM(); };
+  vis.onwheel = e => { e.preventDefault(); BM.tam = Math.max(4, Math.round(BM.tam * (e.deltaY < 0 ? 1.15 : 0.87))); $('bmTam').value = BM.tam; pintarBM(); };
+  pintarBM();
+  // se empieza a bajar el modelo mientras se pinta
+  cargarBorrador().then(() => aviso('Borrador listo: pintá lo que querés quitar.')).catch(e => aviso('No se pudo preparar el borrador: ' + (e.message || e), 'error'));
+}
+function pintarBM() {
+  if (!BM) return;
+  const v = BM.vis, g = v.getContext('2d');
+  g.clearRect(0, 0, v.width, v.height);
+  const s = 12; for (let y = 0; y < v.height; y += s) for (let x = 0; x < v.width; x += s) { g.fillStyle = ((x + y) / s) % 2 ? '#d9d9d9' : '#ffffff'; g.fillRect(x, y, s, s); }
+  g.drawImage(BM.base, 0, 0, v.width, v.height);
+  g.globalAlpha = 0.55; g.drawImage(BM.marca, 0, 0, v.width, v.height); g.globalAlpha = 1;
+  if (BM.cursor) { g.beginPath(); g.arc(BM.cursor.x * BM.z, BM.cursor.y * BM.z, BM.tam / 2 * BM.z, 0, Math.PI * 2); g.strokeStyle = '#000'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); }
+}
+async function rellenarBM() {
+  if (!BM) return;
+  const { W2, H2 } = BM, md = BM.marca.getContext('2d').getImageData(0, 0, W2, H2).data;
+  let x0 = W2, y0 = H2, x1 = -1, y1 = -1;
+  for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (md[(y * W2 + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { aviso('Primero pintá lo que querés borrar.', 'error'); return; }
+  try {
+    const { ort, sesion } = await cargarBorrador();
+    aviso('Borrando… (puede tardar unos segundos)', 'loading');
+    // Zona cuadrada alrededor de lo marcado, con margen para que la IA vea el contexto
+    const lado = Math.min(Math.max(W2, H2), Math.max(x1 - x0, y1 - y0) * 1.9 + 64);
+    let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const zw = Math.min(W2, lado), zh = Math.min(H2, lado);
+    const zx = Math.round(Math.max(0, Math.min(W2 - zw, cx - zw / 2))), zy = Math.round(Math.max(0, Math.min(H2 - zh, cy - zh / 2)));
+    const N = 512, ent = document.createElement('canvas'); ent.width = N; ent.height = N;
+    const ge = ent.getContext('2d'); ge.fillStyle = '#FFFFFF'; ge.fillRect(0, 0, N, N); ge.drawImage(BM.base, zx, zy, zw, zh, 0, 0, N, N);
+    const mc = document.createElement('canvas'); mc.width = N; mc.height = N;
+    const gm = mc.getContext('2d'); gm.filter = 'blur(2px)'; gm.drawImage(BM.marca, zx, zy, zw, zh, 0, 0, N, N);
+    const px = ge.getImageData(0, 0, N, N).data, mp = gm.getImageData(0, 0, N, N).data;
+    const img = new Float32Array(3 * N * N), msk = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) { img[i] = px[i * 4] / 255; img[N * N + i] = px[i * 4 + 1] / 255; img[2 * N * N + i] = px[i * 4 + 2] / 255; msk[i] = mp[i * 4 + 3] > 10 ? 1 : 0; }
+    const nombres = sesion.inputNames;
+    const feeds = {};
+    feeds[nombres.find(n => /image/i.test(n)) || nombres[0]] = new ort.Tensor('float32', img, [1, 3, N, N]);
+    feeds[nombres.find(n => /mask/i.test(n)) || nombres[1]] = new ort.Tensor('float32', msk, [1, 1, N, N]);
+    const t0 = performance.now();
+    const res = await sesion.run(feeds);
+    const out = res[sesion.outputNames[0]].data;
+    let mx = 0; for (let i = 0; i < 3000; i++) if (out[i] > mx) mx = out[i];
+    const k = mx > 2 ? 1 : 255; // algunas versiones devuelven 0..1 y otras 0..255
+    const oc = document.createElement('canvas'); oc.width = N; oc.height = N;
+    const go = oc.getContext('2d'), od = go.createImageData(N, N);
+    for (let i = 0; i < N * N; i++) { od.data[i * 4] = out[i] * k; od.data[i * 4 + 1] = out[N * N + i] * k; od.data[i * 4 + 2] = out[2 * N * N + i] * k; od.data[i * 4 + 3] = 255; }
+    go.putImageData(od, 0, 0);
+    // Solo se pega lo marcado (con borde suave) sobre la foto
+    const parche = document.createElement('canvas'); parche.width = zw; parche.height = zh;
+    const gp = parche.getContext('2d'); gp.drawImage(oc, 0, 0, zw, zh);
+    gp.globalCompositeOperation = 'destination-in'; gp.filter = 'blur(3px)'; gp.drawImage(BM.marca, zx, zy, zw, zh, 0, 0, zw, zh); gp.filter = 'none';
+    const nueva = document.createElement('canvas'); nueva.width = W2; nueva.height = H2;
+    const gn = nueva.getContext('2d'); gn.drawImage(BM.base, 0, 0); gn.drawImage(parche, zx, zy);
+    BM.pila.push({ base: BM.base, marca: BM.marca.getContext('2d').getImageData(0, 0, W2, H2) }); if (BM.pila.length > 10) BM.pila.shift();
+    BM.base = nueva; BM.cambio = true;
+    BM.marca.getContext('2d').clearRect(0, 0, W2, H2);
+    pintarBM();
+    console.info('borrador', Math.round(performance.now() - t0), 'ms');
+    aviso('Listo. Si quedó algo, marcalo de nuevo; si te gusta, tocá "Aplicar".');
+  } catch (e) { console.error(e); aviso('No se pudo borrar: ' + (e.message || e), 'error'); }
+}
+
+// ── 4. Fondos generados con IA (FLUX.1-schnell vía Cloudflare, cuota gratis) ──
+const ESCENAS = [
+  ['Mármol blanco', 'white marble countertop with soft morning window light, bright clean bathroom softly blurred in the background'],
+  ['Madera y hojas', 'light natural wooden table with fresh green tropical leaves and soft dappled sunlight, blurred garden background'],
+  ['Podio pastel', 'empty pastel pink cylindrical podium pedestal in a minimal studio, soft shadows, pastel backdrop'],
+  ['Spa', 'spa bathroom shelf with rolled white towels, eucalyptus branches and candles, warm soft light, blurred background'],
+  ['Seda champán', 'champagne colored silk satin fabric with elegant soft folds, luxury jewelry display, soft light'],
+  ['Lujo negro y oro', 'black velvet surface with subtle gold details and warm golden bokeh lights, luxury mood'],
+  ['Navidad', 'festive christmas table with red ornaments, pine branches and warm golden bokeh lights, cozy'],
+  ['Playa', 'smooth sand surface with soft blurred tropical beach and ocean, golden hour sunlight'],
+  ['Tecnología azul', 'dark blue glossy reflective surface with soft neon blue light streaks, futuristic tech studio'],
+  ['Estudio color del tema', '']
+];
+const SUFIJO_FONDO = ', empty surface in the center for product placement, no products, no people, no text, no letters, no logos, professional product photography background, photorealistic, high detail, shallow depth of field';
+let generandoFondo = false;
+function claveFondos(pedir) {
+  let c = localStorage.getItem('gf_ed_clave_ia') || '';
+  if (!c && pedir) { c = (prompt('Escribí la clave de fondos con IA (la que pusiste en Netlify como GF_FONDOS_CLAVE). Se guarda solo en este equipo.') || '').trim(); if (c) localStorage.setItem('gf_ed_clave_ia', c); }
+  return c;
+}
+async function generarFondo(i) {
+  if (generandoFondo) return;
+  const libre = ($('gedFondoTxt') || {}).value || '';
+  let desc;
+  if (i === -1) { desc = libre.trim(); if (desc.length < 3) { aviso('Escribí cómo querés el fondo.', 'error'); return; } }
+  else if (ESCENAS[i][1]) desc = ESCENAS[i][1];
+  else { const t = tema(); desc = `seamless photo studio backdrop in ${t.bg1} and ${t.bg2} tones, soft spotlight on the floor, smooth gradient`; }
+  const clave = claveFondos(true); if (!clave) return;
+  generandoFondo = true;
+  aviso('Generando el fondo con IA… (10 a 30 segundos)', 'loading');
+  try {
+    const r = await fetch('/.netlify/functions/fondo-ia', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-gf-clave': clave },
+      body: JSON.stringify({ prompt: desc + SUFIJO_FONDO, steps: 6 })
+    });
+    let d = null; try { d = await r.json(); } catch (e) { /* sin JSON */ }
+    if (!r.ok || !d || !d.image) {
+      if (d && d.codigo === 'clave') localStorage.removeItem('gf_ed_clave_ia');
+      throw new Error((d && d.error) || (r.status === 404 ? 'La función de fondos no está publicada (solo funciona en la página publicada, no en una copia local).' : 'error ' + r.status));
+    }
+    const img = await imagenDesdeURL('data:image/jpeg;base64,' + d.image);
+    if (!img) throw new Error('la imagen no se pudo leer');
+    ponerFondoIA(img);
+    let malos = 0; try { malos = revisarCalidad().lista.filter(x => /contraste/.test(x.txt)).length; } catch (e) { /* sin revisión */ }
+    aviso(malos ? `Fondo listo, pero ${malos} texto(s) quedaron difíciles de leer sobre él: tocá "✓ Revisar" o cambiá el tema de color.` : 'Fondo listo. Podés generar otro para comparar; el anterior se reemplaza (Ctrl+Z lo trae de vuelta).', malos ? 'error' : undefined);
+  } catch (e) { aviso('No se pudo generar el fondo: ' + (e.message || e), 'error'); }
+  finally { generandoFondo = false; }
+}
+function ponerFondoIA(img) {
+  const prev = cv.getObjects().find(o => o.gfName === 'Fondo IA'); if (prev) cv.remove(prev);
+  encajar(img, 0, 0, W, H, true);
+  img.set({ gfName: 'Fondo IA', gfLocked: true });
+  cv.add(img);
+  const fo = cv.getObjects().find(o => o.gfRole === 'fondo');
+  cv.moveTo(img, fo ? cv.getObjects().indexOf(fo) + 1 : 0);
+  aplicarBloqueos(); cv.requestRenderAll(); snap(); pintarCapas();
+}
+
+// ── 5. Revisión de calidad antes de publicar ──
+let ultimaRevision = [];
+function lumi(r, g, b) { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }
+function nitidezFoto(el) {
+  // varianza del laplaciano sobre la foto chica (solo donde se ve)
+  const c = lienzoDe(el, 320), w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const gr = new Float32Array(w * h), vis = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { gr[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; vis[i] = d[i * 4 + 3] > 200; }
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x; if (!vis[i] || !vis[i - 1] || !vis[i + 1] || !vis[i - w] || !vis[i + w]) continue;
+    const l = 4 * gr[i] - gr[i - 1] - gr[i + 1] - gr[i - w] - gr[i + w]; s += l; s2 += l * l; n++;
+  }
+  return n > 500 ? s2 / n - (s / n) * (s / n) : null;
+}
+function revisarCalidad() {
+  const L = [], objs = cv.getObjects().filter(o => o.visible !== false );
+  const add = (nivel, txt, o, accion) => L.push({ nivel, txt, o, accion });
+  const minLado = Math.min(W, H);
+  let render = null, esc = 1;
+  try { render = cv.toCanvasElement(0.5 / Z); esc = render.width / W; } catch (e) { render = null; }
+  const rd = render && render.getContext('2d');
+  const textos = objs.filter(o => /text/.test(o.type) && String(o.text || '').trim());
+  textos.forEach(o => {
+    const t = String(o.text).trim().replace(/\s+/g, ' ').slice(0, 28), br = o.getBoundingRect(true, true);
+    const alto = o.fontSize * (o.scaleY || 1);
+    if (alto < minLado * 0.014 && t.length > 3) add('aviso', `Texto muy chico, cuesta leerlo en el celular: "${t}"`, o);
+    if (br.left < -2 || br.top < -2 || br.left + br.width > W + 2 || br.top + br.height > H + 2) add('error', `Texto cortado: se sale del diseño: "${t}"`, o);
+    else if (br.left < W * 0.02 || br.top < H * 0.015 || br.left + br.width > W * 0.98 || br.top + br.height > H * 0.985) add('info', `Texto muy pegado al borde (las redes a veces recortan): "${t}"`, o);
+    if (rd && typeof o.fill === 'string' && /^#|^rgb/.test(o.fill)) {
+      const [fr, fg, fb] = o.fill[0] === '#' ? hexRgb(o.fill.length === 4 ? '#' + [...o.fill.slice(1)].map(ch => ch + ch).join('') : o.fill) : (o.fill.match(/\d+/g) || [0, 0, 0]).map(Number);
+      const x = Math.max(0, Math.floor(br.left * esc)), y = Math.max(0, Math.floor(br.top * esc));
+      const w = Math.min(render.width - x, Math.ceil(br.width * esc)), h = Math.min(render.height - y, Math.ceil(br.height * esc));
+      if (w > 2 && h > 2) {
+        const d = rd.getImageData(x, y, w, h).data, ls = [];
+        for (let i = 0; i < d.length; i += 16) { const dr = d[i] - fr, dg = d[i + 1] - fg, db = d[i + 2] - fb; if (dr * dr + dg * dg + db * db > 2500) ls.push(lumi(d[i], d[i + 1], d[i + 2])); }
+        if (ls.length > 10) {
+          ls.sort((a, b) => a - b); const lf = ls[Math.floor(ls.length / 2)], lt = lumi(fr, fg, fb);
+          const ratio = (Math.max(lf, lt) + 0.05) / (Math.min(lf, lt) + 0.05);
+          if (ratio < 1.9) add('error', `Casi no se lee (contraste ${ratio.toFixed(1)}:1): "${t}"`, o);
+          else if (ratio < 3 && alto < minLado * 0.05) add('aviso', `Poco contraste (${ratio.toFixed(1)}:1): "${t}"`, o);
+        }
+      }
+    }
+  });
+  const fotos = objs.filter(o => o.type === 'image' && o.gfName !== 'Fondo IA' && o.gfName !== 'Imagen de fondo' && o.gfName !== 'Reflejo');
+  fotos.forEach(o => {
+    const el = o._originalElement || o.getElement(); if (!el) return;
+    const nw = (el.naturalWidth || el.width) * (o.width / (el.naturalWidth || el.width || 1)), vis = o.getScaledWidth();
+    const nombre = o.gfName || 'foto';
+    const amp = vis / Math.max(1, nw), chica = Math.max(el.naturalWidth || el.width, el.naturalHeight || el.height) <= 700;
+    if (amp > 1.6) add('aviso', `"${nombre}" está agrandada ${amp.toFixed(1)}× y se va a ver pixelada${chica ? '' : ': achicala un poco'}`, o, chica ? 'nitidez' : null);
+    const n = nitidezFoto(el);
+    if (n !== null && n < 25) add('aviso', `"${nombre}" se ve borrosa${chica ? '' : ' (conviene una foto mejor)'}`, o, chica ? 'nitidez' : null);
+  });
+  const prods = fotos.filter(o => o.gfRecorte || /Foto producto/.test(o.gfName || ''));
+  if (prods.length) {
+    const mayor = Math.max(...prods.map(o => o.getScaledWidth() * o.getScaledHeight())) / (W * H);
+    if (mayor < 0.06) add('aviso', 'El producto se ve muy chico: agrandalo para que sea lo primero que se vea', prods[0]);
+    if (!textos.some(o => /L\.?\s?\d|lps|\d+%/i.test(o.text))) add('info', 'No hay precio ni descuento visible: las publicaciones con precio venden más');
+    prods.forEach(o => { const br = o.getBoundingRect(true, true); if (br.left < -br.width * 0.15 || br.top < -br.height * 0.15 || br.left + br.width * 0.85 > W || br.top + br.height * 0.85 > H) add('aviso', `"${o.gfName}" queda cortado por el borde`, o); });
+  }
+  if (!textos.some(o => /\d{4}-?\d{4}|whatsapp|netlify|@/i.test(o.text))) add('info', 'Falta un contacto (WhatsApp, página o Instagram)');
+  const pts = L.reduce((a, x) => a - (x.nivel === 'error' ? 15 : x.nivel === 'aviso' ? 7 : 2), 100);
+  ultimaRevision = L;
+  return { puntaje: Math.max(0, pts), lista: L };
+}
+function verRevision() {
+  const { puntaje, lista } = revisarCalidad();
+  const ic = { error: '⛔', aviso: '⚠️', info: 'ℹ️' };
+  modal(`<div class="ged-mh"><b>Revisión de calidad</b><span>${puntaje}/100</span></div>
+    ${lista.length ? `<div class="ged-rev">${lista.map((x, i) => `<div class="ged-rev-i ${x.nivel}"><span>${ic[x.nivel]}</span><p>${x.txt.replace(/</g, '&lt;')}</p>
+      ${x.o ? `<button onclick="GFED._irRevision(${i})">Ver</button>` : ''}${x.accion === 'nitidez' ? `<button class="prim" onclick="GFED._irRevision(${i}, true)">Mejorar</button>` : ''}</div>`).join('')}</div>`
+      : '<p class="ged-ok">Todo bien: textos legibles, fotos nítidas y nada cortado.</p>'}
+    <div class="ged-mtools"><button onclick="GFED.cerrarModal()">Cerrar</button><button class="prim" onclick="GFED.cerrarModal();GFED.descargar(true)">⇩ Descargar igual</button></div>`);
+}
+function irRevision(i, mejorar) {
+  const x = ultimaRevision[i]; if (!x || !x.o) return;
+  cerrarModal(); cv.setActiveObject(x.o); cv.requestRenderAll(); pintarProps();
+  if (mejorar) mejorarNitidez();
+}
+
 const API = {
   abrir, cerrar, deshacer, rehacer, descargar, bajarImagen, compartir, copiarImagen, nuevoMenu, verDisenos, guardarCopia,
   abrirDiseno, borrarDiseno, exportarUno, exportarTodos, importar, cerrarModal, programarGuardado, snap: () => snap(),
@@ -2219,11 +2647,14 @@ const API = {
   aplicarPlantilla, setProp, setGrad, setGradVal, setFondo, fondoAng: v => setFondo('grad', { ang: v }), fondoC1: v => setFondo('grad', { c1: v }), fondoC2: v => setFondo('grad', { c2: v }), cambiarTamano,
   setFx, setRecorte, setClip, alinear, orden, duplicar, borrar, agrupar, desagrupar, voltear, sombraDist, reemplazarFoto, pintarProps,
   elegirCapa, capaVer, capaBloq, quitarFondoIA, retocarFondo, restaurarOriginal,
+  mejorarNitidez, borradorMagico, generarFondo, verRevision, _irRevision: irRevision, _revisar: () => revisarCalidad(),
+  olvidarClaveIA: () => { localStorage.removeItem('gf_ed_clave_ia'); aviso('Clave borrada de este equipo.'); pintarSide(); },
   aplicarTema: id => { temaManual = true; aplicarTema(id); }, temaSugerido: () => { temaManual = false; pintarSide(); aviso('Cada estilo va a usar sus colores sugeridos.'); }, setRecorteAuto: v => { recorteAuto = !!v; localStorage.setItem('gf_ed_recorte', v ? 'si' : 'no'); }, setTextoPl: (k, v) => { textosPl[k] = v; },
   agregarDeco, agregarBloque, agregarIcono, agregarLogo, guardarMarca, subirLogo, pintarSide: () => pintarSide(),
   agregarTexto: k => agregar(TEXTOS[k]()), agregarForma: k => agregar(FORMAS[k]()), subirImagenes,
   buscar, elegir, quitarElegido, setPctPromo, agregarProducto,
   _obj: n => { const o = cv.getObjects().find(x => x.gfName === n); return o && { left: o.left, top: o.top, w: o.width, fs: o.fontSize, ox: o.originX, br: o.getBoundingRect(true) }; },
+  _cv: () => cv,
   _vista: m => cv.toDataURL({ format: 'jpeg', quality: 0.85, multiplier: m || 0.6 }),
   _exportable: () => { try { return cv.toDataURL({ format: 'jpeg', multiplier: 0.2 }).length > 100; } catch (e) { return e.message; } },
   _estado: () => ({ W, H, Z, capas: cv ? cv.getObjects().map(o => o.gfName || o.type) : [], hist: hist.length, D: D && { id: D.id, nombre: D.nombre } })
@@ -2232,6 +2663,18 @@ window.GFED = API;
 window.abrirEditor = abrir;
 
 const CSS = `
+.ged-escenas{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;margin:.3rem 0 .5rem}
+.ged-escenas button{background:#1e1e1e;border:1px solid rgba(255,255,255,.08);color:#F0EAD6;padding:.45rem .4rem;border-radius:6px;font-size:.74rem;text-align:left}
+.ged-escenas button:hover{border-color:rgba(201,168,76,.6)}
+.ged-nota{font-size:.72rem;color:#9a9486;margin:.2rem 0 .3rem;line-height:1.35}
+.ged-rev{display:flex;flex-direction:column;gap:.35rem;max-height:55vh;overflow:auto;margin:.6rem 0}
+.ged-rev-i{display:flex;align-items:center;gap:.5rem;background:#1a1a1a;border-radius:8px;padding:.5rem .6rem;border-left:3px solid #666}
+.ged-rev-i.error{border-left-color:#E5484D}.ged-rev-i.aviso{border-left-color:#E5B84C}.ged-rev-i.info{border-left-color:#5B8DEF}
+.ged-rev-i p{flex:1;margin:0;font-size:.8rem;line-height:1.35}
+.ged-rev-i button{background:#262626;border:1px solid rgba(255,255,255,.1);color:#F0EAD6;padding:.3rem .6rem;border-radius:6px;font-size:.74rem}
+.ged-ok{color:#7fd18b;margin:.8rem 0}
+.ged-revbar{background:rgba(229,184,76,.12);border:1px solid rgba(229,184,76,.35);border-radius:8px;padding:.45rem .6rem;margin:.5rem 0;font-size:.78rem}
+.ged-revbar button{margin-left:.4rem;background:#262626;border:1px solid rgba(255,255,255,.12);color:#F0EAD6;padding:.2rem .55rem;border-radius:6px}
 .ged{position:fixed;inset:0;z-index:9000;background:#0d0d0d;color:var(--text,#F0EAD6);display:none;flex-direction:column;font-family:Inter,system-ui,sans-serif;font-size:13px}
 .ged.on{display:flex}
 .ged button{font:inherit;cursor:pointer}
