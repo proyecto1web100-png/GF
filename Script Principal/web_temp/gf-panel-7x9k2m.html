@@ -469,6 +469,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
       <div class="nav-item" onclick="goTo('store')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span> Info Tienda</div>
       <div class="nav-item" onclick="goTo('promos')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.4"/></svg></span> Promociones</div>
       <div class="nav-item" onclick="goTo('cupones')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><line x1="10" y1="8" x2="10" y2="16" stroke-dasharray="2 2"/></svg></span> Cupones</div>
+      <div class="nav-item" onclick="abrirEditor()" style="color:var(--gold)"><span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></span> Diseño de imágenes</div>
       <div class="nav-section">Herramientas</div>
       <div class="nav-item" onclick="openFotosRapidas()" style="color:var(--gold);border-left-color:rgba(201,168,76,0.3)"><span class="icon"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span> Fotos Rápidas</div>
       <div class="nav-section">Accesos</div>
@@ -807,6 +808,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
           </div>
         </div>
         <button class="save-settings-btn" style="max-width:420px;margin-top:1.2rem" onclick="guardarPromos()">Guardar promociones</button>
+        <button class="action-btn" style="margin-top:.8rem;margin-left:.6rem" onclick="abrirEditor({ plantilla: 'promo', pct: parseFloat(document.getElementById('promoWebPct').value) || 20 })">🖼 Crear imagen de la promoción</button>
       </div>
 
       <!-- CUPONES (v9) -->
@@ -1135,6 +1137,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
     <button class="bulk-btn" onclick="bulkShow()">Mostrar</button>
     <button class="bulk-btn" onclick="bulkHide()">Ocultar</button>
     <button class="bulk-btn" onclick="bulkMarkNew()">⭐ Marcar Nuevo</button>
+    <button class="bulk-btn" onclick="imagenSeleccionados()">🖼 Crear imagen</button>
     <button class="bulk-btn danger" onclick="bulkDelete()">✕ Eliminar</button>
     <button class="bulk-btn" onclick="clearSelection()" style="border-color:rgba(255,255,255,0.15);color:var(--text-muted)">Cancelar</button>
   </div>
@@ -1598,6 +1601,13 @@ function actualizarContadorLiq() {
   if (el) el.textContent = LIQ.size;
 }
 
+// Imagen con los productos marcados con el check (1 = oferta, varios = grilla)
+function imagenSeleccionados() {
+  const lista = [...selectedIdxs].map(i => allProducts[i]).filter(Boolean);
+  if (!lista.length) { setStatus('Seleccioná primero los productos con el check de la izquierda.', 'error'); return; }
+  if (lista.length > 6) setStatus('Se usan los primeros 6 productos seleccionados.', 'loading');
+  abrirEditor({ plantilla: lista.length === 1 ? 'oferta' : 'varios', productos: lista.slice(0, 6) });
+}
 function setLiqPct(v) {
   LIQ_PCT = normalizarPct(v);
   liqModificada = true;
@@ -4370,7 +4380,7 @@ function renderCupones() {
       <td class="n">${+c.usos || 0}${vencido ? '<span class="an-tag rojo">vencido</span>' : agotado ? '<span class="an-tag rojo">agotado</span>' : ''}</td>
       <td><select class="cup-in" onchange="CUPONES[${i}].activo=this.value"><option value="si" ${c.activo !== 'no' ? 'selected' : ''}>Sí</option><option value="no" ${c.activo === 'no' ? 'selected' : ''}>No</option></select></td>
       <td>${inp(i, 'nota', 'text', 'placeholder="Ej: comunidad WhatsApp"')}</td>
-      <td><button class="del-btn" onclick="CUPONES.splice(${i},1);renderCupones()" title="Borrar">✕</button></td></tr>`;
+      <td style="white-space:nowrap"><button class="action-btn" style="padding:.3rem .5rem" onclick="abrirEditor({ plantilla: 'cupon', cupon: CUPONES[${i}] })" title="Crear imagen del cupón">🖼</button> <button class="del-btn" onclick="CUPONES.splice(${i},1);renderCupones()" title="Borrar">✕</button></td></tr>`;
   }).join('');
 }
 function cuponNuevo() {
@@ -4685,7 +4695,7 @@ function htmlDormido(R) {
         <td class="n">${c ? L0(c.precio) : ''}</td>
         <td class="n">${c ? `${L0(c.gan)}<span class="dorm-mini">${Math.round(c.margen)}% · total ${L0(c.gan * r.s)}</span>` : ''}</td>
         <td class="dorm-idea">${ideaDorm(r, maxD, R)}</td>
-        <td>${w && pct && pct !== enWeb ? `<button class="action-btn" onclick="aplicarDormFila(${i})">Aplicar</button>` : w && enWeb ? `<button class="action-btn" title="Quitar el descuento de la web" onclick="aplicarDormFila(${i},true)">Quitar</button>` : ''}</td>
+        <td style="white-space:nowrap">${w ? `<button class="action-btn" title="Crear imagen promocional" onclick="imagenDormido(${i})">🖼</button> ` : ''}${w && pct && pct !== enWeb ? `<button class="action-btn" onclick="aplicarDormFila(${i})">Aplicar</button>` : w && enWeb ? `<button class="action-btn" title="Quitar el descuento de la web" onclick="aplicarDormFila(${i},true)">Quitar</button>` : ''}</td>
       </tr>`;
     }).join('') + '</tbody></table></div>';
 
@@ -4718,6 +4728,13 @@ async function aplicarDormido(pares) {
   actualizarContadorLiq();
   pintarDormido();
   setStatus(`🏷️ Listo: ${ok} producto${ok === 1 ? '' : 's'} con el cambio en la web${faltan ? ` · ${faltan} no están en la página` : ''}. Se ve en la tienda en 1–2 minutos.`, 'success');
+}
+// Imagen promocional de un producto parado, con la rebaja elegida en la fila
+function imagenDormido(i) {
+  const r = (ANALITICA.rms.muertos || [])[i], w = r && webDeDorm(r);
+  if (!w) return;
+  const pct = DORM_SEL[i] !== undefined ? DORM_SEL[i] : capDorm(tramoDorm(r), maxDescDorm(r, margenMinDorm()));
+  abrirEditor({ plantilla: 'oferta', productos: [w], pct: pct || 0 });
 }
 function aplicarDormFila(i, quitar) {
   const R = ANALITICA.rms, r = (R.muertos || [])[i];
@@ -4896,5 +4913,6 @@ function exportAnalitica() {
 // Config pública al abrir el panel (destacados, días de "Nuevo", mensajes)
 leerConfigHoja().catch(() => {});
 </script>
+<script src="gf-editor.js"></script>
 </body>
 </html>
