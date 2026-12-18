@@ -27,7 +27,7 @@ const TAMANOS = [
   { id: 'banner', n: 'Banner de la página', w: 1920, h: 700 }
 ];
 // Propiedades propias que se guardan con cada capa
-const PROPS = ['gfName', 'gfRole', 'gfFx', 'gfCrop', 'gfClip', 'gfGrad', 'gfLocked', 'gfSrcOrig', 'gfRol', 'gfRolS', 'gfGradRol', 'gfRecorte', 'gfGlow', 'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls', 'crossOrigin'];
+const PROPS = ['gfName', 'gfRole', 'gfFx', 'gfCrop', 'gfClip', 'gfGrad', 'gfLocked', 'gfSrcOrig', 'gfRol', 'gfRolS', 'gfGradRol', 'gfRecorte', 'gfGlow', 'gfEscena', 'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls', 'crossOrigin'];
 
 let cv = null;              // fabric.Canvas
 let W = 1080, H = 1080, Z = 0.5;
@@ -2096,6 +2096,7 @@ function pintarSide() {
       <div class="ged-escenas">${ESCENAS.map((e, i) => `<button onclick="GFED.generarFondo(${i})">${e[0]}</button>`).join('')}</div>
       <label class="ged-f"><span>O describilo (mejor en inglés)</span><input id="gedFondoTxt" placeholder="ej: pink flowers on a white table"></label>
       <button class="ged-link" onclick="GFED.generarFondo(-1)">Generar con mi descripción</button>
+      ${cv.getObjects().some(o => o.gfName === 'Fondo IA') ? '<button class="ged-subir sec ged-bajarfondo" onclick="GFED.descargarFondoIA()">⇩ Descargar este fondo</button>' : ''}
       ${localStorage.getItem('gf_ed_clave_ia') ? '<button class="ged-link" onclick="GFED.olvidarClaveIA()">Olvidar la clave en este equipo</button>' : ''}
       <div class="ged-sh2">Tamaño del diseño</div>
       <div class="ged-lista">${TAMANOS.map(t => `<button class="${t.w === W && t.h === H ? 'on' : ''}" onclick="GFED.cambiarTamano(${t.w},${t.h})">${t.n} <span>${t.w}×${t.h}</span></button>`).join('')}</div>
@@ -2521,7 +2522,7 @@ function claveFondos(pedir) {
 async function generarFondo(i) {
   if (generandoFondo) return;
   const libre = ($('gedFondoTxt') || {}).value || '';
-  let desc;
+  let desc, escena = i === -1 ? libre.trim().slice(0, 40) : ESCENAS[i][0];
   if (i === -1) { desc = libre.trim(); if (desc.length < 3) { aviso('Escribí cómo querés el fondo.', 'error'); return; } }
   else if (ESCENAS[i][1]) desc = ESCENAS[i][1];
   else { const t = tema(); desc = `seamless photo studio backdrop in ${t.bg1} and ${t.bg2} tones, soft spotlight on the floor, smooth gradient`; }
@@ -2540,11 +2541,24 @@ async function generarFondo(i) {
     }
     const img = await imagenDesdeURL('data:image/jpeg;base64,' + d.image);
     if (!img) throw new Error('la imagen no se pudo leer');
+    img.set({ gfEscena: escena });
     ponerFondoIA(img);
+    if (tab === 'fondo') pintarSide();
     let malos = 0; try { malos = revisarCalidad().lista.filter(x => /contraste/.test(x.txt)).length; } catch (e) { /* sin revisión */ }
-    aviso(malos ? `Fondo listo, pero ${malos} texto(s) quedaron difíciles de leer sobre él: tocá "✓ Revisar" o cambiá el tema de color.` : 'Fondo listo. Podés generar otro para comparar; el anterior se reemplaza (Ctrl+Z lo trae de vuelta).', malos ? 'error' : undefined);
+    aviso(malos ? `Fondo listo, pero ${malos} texto(s) quedaron difíciles de leer sobre él: tocá "✓ Revisar" o cambiá el tema de color.` : 'Fondo listo. Si te gusta, guardalo con "⇩ Descargar este fondo". Podés generar otro para comparar (Ctrl+Z trae el anterior).', malos ? 'error' : undefined);
   } catch (e) { aviso('No se pudo generar el fondo: ' + (e.message || e), 'error'); }
   finally { generandoFondo = false; }
+}
+// Baja el fondo de IA solo (sin productos ni textos), a su resolución original, para reutilizarlo
+function descargarFondoIA() {
+  const o = cv.getObjects().find(x => x.gfName === 'Fondo IA');
+  if (!o) { aviso('Todavía no hay un fondo generado con IA en este diseño.', 'error'); return; }
+  const el = o._originalElement || o.getElement();
+  let url = el.src || '';
+  if (!/^data:image\//.test(url)) { const c = document.createElement('canvas'); c.width = el.naturalWidth || el.width; c.height = el.naturalHeight || el.height; c.getContext('2d').drawImage(el, 0, 0); url = c.toDataURL('image/jpeg', 0.95); }
+  const f = new Date(), fecha = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+  bajarArchivo('fondo-ia-' + slug(o.gfEscena || 'escena') + '-' + fecha + (/^data:image\/png/.test(url) ? '.png' : '.jpg'), url);
+  aviso('Fondo descargado. Para usarlo otra vez: pestaña Fondo → "⇧ Imagen de fondo".');
 }
 function ponerFondoIA(img) {
   const prev = cv.getObjects().find(o => o.gfName === 'Fondo IA'); if (prev) cv.remove(prev);
@@ -2647,7 +2661,7 @@ const API = {
   aplicarPlantilla, setProp, setGrad, setGradVal, setFondo, fondoAng: v => setFondo('grad', { ang: v }), fondoC1: v => setFondo('grad', { c1: v }), fondoC2: v => setFondo('grad', { c2: v }), cambiarTamano,
   setFx, setRecorte, setClip, alinear, orden, duplicar, borrar, agrupar, desagrupar, voltear, sombraDist, reemplazarFoto, pintarProps,
   elegirCapa, capaVer, capaBloq, quitarFondoIA, retocarFondo, restaurarOriginal,
-  mejorarNitidez, borradorMagico, generarFondo, verRevision, _irRevision: irRevision, _revisar: () => revisarCalidad(),
+  mejorarNitidez, borradorMagico, generarFondo, descargarFondoIA, verRevision, _irRevision: irRevision, _revisar: () => revisarCalidad(),
   olvidarClaveIA: () => { localStorage.removeItem('gf_ed_clave_ia'); aviso('Clave borrada de este equipo.'); pintarSide(); },
   aplicarTema: id => { temaManual = true; aplicarTema(id); }, temaSugerido: () => { temaManual = false; pintarSide(); aviso('Cada estilo va a usar sus colores sugeridos.'); }, setRecorteAuto: v => { recorteAuto = !!v; localStorage.setItem('gf_ed_recorte', v ? 'si' : 'no'); }, setTextoPl: (k, v) => { textosPl[k] = v; },
   agregarDeco, agregarBloque, agregarIcono, agregarLogo, guardarMarca, subirLogo, pintarSide: () => pintarSide(),
@@ -2666,6 +2680,7 @@ const CSS = `
 .ged-escenas{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;margin:.3rem 0 .5rem}
 .ged-escenas button{background:#1e1e1e;border:1px solid rgba(255,255,255,.08);color:#F0EAD6;padding:.45rem .4rem;border-radius:6px;font-size:.74rem;text-align:left}
 .ged-escenas button:hover{border-color:rgba(201,168,76,.6)}
+.ged-bajarfondo{width:100%;margin:.2rem 0 .4rem;cursor:pointer}
 .ged-nota{font-size:.72rem;color:#9a9486;margin:.2rem 0 .3rem;line-height:1.35}
 .ged-rev{display:flex;flex-direction:column;gap:.35rem;max-height:55vh;overflow:auto;margin:.6rem 0}
 .ged-rev-i{display:flex;align-items:center;gap:.5rem;background:#1a1a1a;border-radius:8px;padding:.5rem .6rem;border-left:3px solid #666}
