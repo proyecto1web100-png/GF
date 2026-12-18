@@ -241,7 +241,15 @@ ORDER BY veces DESC
         $diasSinVenta = if ($p.ultima_venta) { ($hoy - [datetime]$p.ultima_venta).Days } else { 9999 }
         $diasIngreso  = if ($p.ingreso) { ($hoy - [datetime]$p.ingreso).Days } else { 9999 }
         if ($p.stock -gt 0 -and $p.u365 -le 0 -and $diasIngreso -gt 180) {
-            $muertos.Add([ordered]@{ n = $p.nombre; c = $p.categoria; s = [int]$p.stock; v = (& $r2 ($p.stock * $p.costo)); d = $diasSinVenta; i = $diasIngreso })
+            # fi/fv: fecha del ultimo ingreso de stock y de la ultima venta;
+            # p/co: precio con ISV y costo por unidad, para calcular promociones.
+            $muertos.Add([ordered]@{
+                n = $p.nombre; k = [string]$p.codigo; c = $p.categoria; s = [int]$p.stock
+                v = (& $r2 ($p.stock * $p.costo)); d = $diasSinVenta; i = $diasIngreso
+                fi = $(if ($p.ingreso) { ([datetime]$p.ingreso).ToString("yyyy-MM-dd") } else { "" })
+                fv = $(if ($p.ultima_venta) { ([datetime]$p.ultima_venta).ToString("yyyy-MM-dd") } else { "" })
+                p = (& $r2 $p.precio); co = [math]::Round([double]$p.costo, 2)
+            })
         }
         if ($p.u90 -ge 3) {
             $ritmo = $p.u90 / 90.0
@@ -303,7 +311,7 @@ ORDER BY veces DESC
             costo    = (& $r2 (($conStock | ForEach-Object { $_.stock * $_.costo } | Measure-Object -Sum).Sum))
             precio   = (& $r2 (($conStock | ForEach-Object { $_.stock * $_.precio } | Measure-Object -Sum).Sum))
         }
-        muertos    = @($muertos | Sort-Object { $_.v } -Descending | Select-Object -First 40)
+        muertos    = @($muertos | Sort-Object { $_.v } -Descending | Select-Object -First 80)
         muertosTot = [ordered]@{ k = $muertos.Count; v = (& $r2 (($muertos | ForEach-Object { $_.v } | Measure-Object -Sum).Sum)) }
         reponer    = @($reponer | Sort-Object { $_.dc }, { -$_.u90 } | Select-Object -First 30)
         margenBajo = @($margenBajo | Sort-Object { $_.m } | Select-Object -First 40)

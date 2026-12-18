@@ -3971,6 +3971,20 @@ async function fotosSaveAll() {
 .an-scroll{max-height:380px;overflow:auto}
 .an-tag{display:inline-block;font-size:.55rem;letter-spacing:.08em;text-transform:uppercase;padding:.12rem .45rem;border-radius:999px;border:1px solid rgba(255,255,255,.15);color:var(--text-muted);margin-left:.35rem}
 .an-tag.rojo{color:#ff8f8a;border-color:rgba(216,84,79,.45)}.an-tag.oro{color:var(--gold);border-color:rgba(201,168,76,.45)}.an-tag.verde{color:var(--green);border-color:rgba(76,175,122,.45)}
+.dorm-top{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.2rem;font-size:.7rem;color:var(--text-muted);margin-bottom:.9rem}
+.dorm-top input{width:4.2rem;padding:.3rem .45rem;background:var(--dark-3);border:1px solid rgba(201,168,76,.35);color:var(--text);border-radius:4px;font-size:.75rem;text-align:right}
+.dorm-est{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem;margin-bottom:1rem}
+.dorm-card{background:var(--dark-3);border:1px solid rgba(255,255,255,.06);border-top:2px solid rgba(201,168,76,.5);border-radius:var(--radius);padding:.9rem 1rem;display:flex;flex-direction:column;gap:.35rem}
+.dorm-card.rec{border-top-color:var(--green)}
+.dorm-card .d-t{font-size:.78rem;color:var(--text);font-weight:500}
+.dorm-card .d-p{font-family:'Cormorant Garamond',serif;font-size:1.45rem;color:var(--gold);line-height:1.1}
+.dorm-card .d-x{font-size:.64rem;color:var(--text-muted);line-height:1.55;flex:1}
+.dorm-card button{align-self:flex-start;margin-top:.3rem}
+.dorm-sel{background:var(--dark-3);border:1px solid rgba(201,168,76,.35);color:var(--text);border-radius:4px;font-size:.7rem;padding:.2rem .3rem}
+.dorm-idea{font-size:.62rem;color:var(--text-muted);line-height:1.45;min-width:150px}
+.dorm-mini{font-size:.6rem;color:var(--text-dim);display:block}
+#dormCuerpo .an-tabla td:first-child{min-width:210px}
+#dormCuerpo .an-tabla td{vertical-align:middle}
 .an-barra{display:grid;grid-template-columns:minmax(110px,34%) 1fr auto;gap:.6rem;align-items:center;font-size:.7rem;padding:.25rem 0}
 .an-barra .b{height:8px;background:rgba(255,255,255,.05);border-radius:4px;overflow:hidden}
 .an-barra .b i{display:block;height:100%;background:linear-gradient(90deg,rgba(201,168,76,.5),var(--gold));border-radius:4px}
@@ -4454,8 +4468,8 @@ function generarConsejos(A) {
   if (R.muertosTot && R.muertosTot.k > 0 && R.inventario && R.inventario.costo > 0) {
     const pct = R.muertosTot.v / R.inventario.costo * 100;
     add(pct > 25 ? 'alta' : 'media', '🧊', `${L0(R.muertosTot.v)} parados en ${R.muertosTot.k} productos sin ventas en un año`,
-      `Es el ${pct.toFixed(0)}% de lo que tenés invertido en inventario (a costo). Liquidarlos libera plata para traer lo que sí se vende: marcá descuento en Productos o armá una categoría en oferta.`,
-      { t: 'Ver lista', f: "document.getElementById('anMuertos').scrollIntoView({behavior:'smooth'})" });
+      `Es el ${pct.toFixed(0)}% de lo que tenés invertido en inventario (a costo). Liquidarlos libera plata para traer lo que sí se vende. En "Capital dormido" tenés tres promociones calculadas para no bajar de tu margen mínimo, y se aplican a la página con un botón.`,
+      { t: 'Ver promociones', f: "document.getElementById('anMuertos').scrollIntoView({behavior:'smooth'})" });
   }
   // Reponer
   if (R.reponer && R.reponer.length) add('alta', '📦', `${R.reponer.length} productos que se venden bien se están agotando`,
@@ -4540,6 +4554,185 @@ function generarConsejos(A) {
   return out.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
 }
 
+// ── CAPITAL DORMIDO: promociones con margen mínimo ──────────────
+// Para cada producto parado se calcula el descuento máximo que todavía deja
+// el margen mínimo (ganancia sobre el precio sin ISV) y se sugiere una rebaja
+// según cuánto tiempo lleva en la tienda. Los descuentos se aplican con la
+// misma liquidación por producto de la página (15% a 50%, de 5 en 5).
+const DORM_SEL = {};   // índice en R.muertos -> % elegido a mano ('' = ninguno)
+
+function margenMinDorm() {
+  const v = parseFloat(localStorage.getItem('gf_margen_min'));
+  return isNaN(v) ? 15 : Math.min(60, Math.max(0, v));
+}
+function setMargenMinDorm(v) {
+  const n = Math.min(60, Math.max(0, parseFloat(v) || 0));
+  localStorage.setItem('gf_margen_min', String(n));
+  Object.keys(DORM_SEL).forEach(k => delete DORM_SEL[k]);
+  pintarDormido();
+}
+const fechaCortaDorm = f => f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : '—';
+const haceDorm = dias => !(dias >= 0) || dias >= 9999 ? '' : dias < 60 ? `hace ${dias} días` : dias < 730 ? `hace ${Math.round(dias / 30)} meses` : `hace ${(dias / 365).toFixed(1).replace('.0', '')} años`;
+const piso5 = x => Math.floor(x / 5) * 5;
+
+// Descuento máximo (en %) que deja al menos el margen mínimo.
+function maxDescDorm(r, m) {
+  if (!(r.p > 0) || !(r.co > 0)) return 0;
+  return Math.max(0, Math.floor((1 - 1.15 * r.co / ((1 - m / 100) * r.p)) * 100));
+}
+// Rebaja según cuánto lleva sin moverse (lo más largo entre el último
+// ingreso y la última venta): menos de 1 año 20%, 1–2 años 30%, más de
+// 2 años 40%, y 50% si además nunca se vendió.
+function tramoDorm(r) {
+  const anios = Math.max(r.i >= 9999 ? 0 : r.i, r.d >= 9999 ? 0 : r.d) / 365;
+  if (anios < 1) return 20;
+  if (anios < 2) return 30;
+  return r.d >= 9999 ? 50 : 40;
+}
+// Las opciones de la página van de 15% a 50%; se ofrecen solo las que caben.
+const opcionesDorm = maxD => LIQ_OPCIONES.filter(v => v <= maxD);
+function capDorm(pct, maxD) { const c = Math.min(pct, piso5(maxD), LIQ_PCT_MAX); return c >= LIQ_PCT_MIN ? c : 0; }
+function calcDorm(r, pct) {
+  const precio = Math.round(r.p * (1 - pct / 100));
+  const neto = precio / 1.15, gan = neto - r.co;
+  return { precio, gan, margen: neto > 0 ? gan / neto * 100 : 0 };
+}
+function webDeDorm(r) {
+  if (!allProducts.length) return null;
+  const a = sinTil(r.n), b = sinTil(r.n + ' - Cod. ' + String(r.k || '').slice(-4));
+  return allProducts.find(p => sinTil(p.nombre) === a) || allProducts.find(p => sinTil(p.nombre) === b) || null;
+}
+// Ideas que no son rebaja directa
+function ideaDorm(r, maxD, R) {
+  const ideas = [];
+  if (r.s >= 3 && maxD >= 34) ideas.push('3×2 (sale a 33% menos)');
+  else if (r.s >= 2 && maxD >= 25) ideas.push('2ª unidad a mitad de precio (25% menos)');
+  const top = (R.top90 || []).find(t => t.c === r.c && t.s > 0 && sinTil(t.n) !== sinTil(r.n));
+  if (top) ideas.push(`combo con ${escH(top.n)}, que sí se vende`);
+  if (maxD < LIQ_PCT_MIN) ideas.push(`sin espacio para rebaja: regalalo en compras desde ${L0(Math.ceil(r.co * 1.15 * 8 / 50) * 50)}`);
+  return ideas.join(' · ') || '—';
+}
+
+function estrategiasDorm(lista, m) {
+  const defs = [
+    { t: 'Rebaja suave', x: 'El mismo 20% para todo (o lo que permita el margen). Mueve lo más reciente sin regalar.', f: (r, maxD) => capDorm(20, maxD) },
+    { t: 'Según antigüedad', rec: 1, x: 'Recomendada: según cuánto lleva sin moverse. 20% menos de 1 año, 30% de 1 a 2 años, 40% más de 2 años y 50% si nunca se vendió.', f: (r, maxD) => capDorm(tramoDorm(r), maxD) },
+    { t: 'Liquidar al mínimo', x: `La rebaja más grande que deja tu ${m}% de margen. Para sacar todo rápido y recuperar efectivo.`, f: (r, maxD) => capDorm(50, maxD) }
+  ];
+  return defs.map(d => {
+    let k = 0, recupera = 0, ganancia = 0, costo = 0, sumPct = 0;
+    const pares = [];
+    lista.forEach(r => {
+      const pct = d.f(r, maxDescDorm(r, m));
+      if (!pct) return;
+      const c = calcDorm(r, pct);
+      k++; sumPct += pct; recupera += c.precio * r.s; ganancia += c.gan * r.s; costo += r.co * r.s;
+      pares.push([r, pct]);
+    });
+    return { ...d, k, recupera, ganancia, costo, prom: k ? Math.round(sumPct / k) : 0, pares };
+  });
+}
+
+function htmlDormido(R) {
+  const lista = R.muertos || [];
+  if (!lista.length) return '<div class="an-nota">No hay capital dormido. 👍</div>';
+  const m = margenMinDorm();
+  const pctWeb = /^(false|no)$/i.test(String(CFG_HOJA.promoWebActiva || '')) ? 0 : (parseFloat(CFG_HOJA.promoWebPct) || 0);
+  const est = estrategiasDorm(lista, m);
+  window._dormEst = est;
+  const sinCosto = lista.filter(r => !(r.co > 0)).length;
+
+  let h = `<div class="dorm-top">
+    <label>Margen mínimo que querés ganar: <input type="number" min="0" max="60" step="1" value="${m}" onchange="setMargenMinDorm(this.value)"> %</label>
+    <span>sobre el precio sin ISV · ${L0(R.muertosTot.v)} invertidos en ${R.muertosTot.k} productos${R.muertosTot.k > lista.length ? ` (aquí los ${lista.length} de más valor)` : ''}</span>
+  </div>`;
+
+  h += '<div class="dorm-est">' + est.map((e, i) => `<div class="dorm-card${e.rec ? ' rec' : ''}">
+      <div class="d-t">${e.t}${e.rec ? ' <span class="an-tag verde">recomendada</span>' : ''}</div>
+      <div class="d-p">${e.k ? '≈ ' + e.prom + '% menos' : '—'}</div>
+      <div class="d-x">${e.x}<br>${e.k
+        ? `<b>${e.k}</b> productos · si se venden recuperás <b>${L0(e.recupera)}</b> en efectivo, con <b>${L0(e.ganancia)}</b> de ganancia (${e.costo > 0 ? '+' + Math.round(e.ganancia / e.costo * 100) + '%' : ''} sobre lo invertido).`
+        : 'Ningún producto aguanta esta rebaja con ese margen.'}</div>
+      ${e.k ? `<button class="action-btn" onclick="aplicarDormEstrategia(${i})">Aplicar en la web</button>` : ''}
+    </div>`).join('') + '</div>';
+
+  h += `<div class="an-scroll" style="max-height:560px"><table class="an-tabla"><thead><tr>
+      <th>Producto</th><th class="n">Unid.</th><th class="n">Precio</th><th class="n">Costo</th><th>Último ingreso</th><th>Última venta</th>
+      <th class="n">Máx. rebaja</th><th>Promo</th><th class="n">Queda en</th><th class="n">Gana c/u</th><th>Otra opción</th><th></th>
+    </tr></thead><tbody>` + lista.map((r, i) => {
+      const maxD = maxDescDorm(r, m);
+      const sug = capDorm(tramoDorm(r), maxD);
+      const pct = DORM_SEL[i] !== undefined ? DORM_SEL[i] : sug;
+      const c = pct ? calcDorm(r, pct) : null;
+      const w = webDeDorm(r);
+      const enWeb = w ? (LIQ.get(liqKey(w.nombre)) || 0) : 0;
+      const tag = !allProducts.length ? '' : !w ? '<span class="an-tag">no está en la web</span>'
+        : String(w.oculto || '').toUpperCase() === 'SI' ? '<span class="an-tag">oculto</span>'
+        : enWeb ? `<span class="an-tag verde">en la web −${enWeb}%</span>` : '';
+      const ops = opcionesDorm(maxD);
+      const sel = !(r.co > 0) ? '<span class="dorm-mini">sin costo en RMS</span>'
+        : ops.length ? `<select class="dorm-sel" onchange="DORM_SEL[${i}]=Number(this.value);pintarDormido()"><option value="0">—</option>${ops.map(v => `<option value="${v}"${v === pct ? ' selected' : ''}>${v}%${v === sug ? ' ★' : ''}</option>`).join('')}</select>`
+        : '<span class="dorm-mini">no cabe</span>';
+      return `<tr>
+        <td>${escH(r.n)}${tag}<span class="dorm-mini">${escH(r.c)}${r.k ? ' · ' + escH(r.k) : ''}</span></td>
+        <td class="n">${r.s}</td>
+        <td class="n">${L0(r.p)}</td>
+        <td class="n">${r.co > 0 ? L0(r.co) : '—'}</td>
+        <td>${fechaCortaDorm(r.fi)}<span class="dorm-mini">${haceDorm(r.i)}</span></td>
+        <td>${r.d >= 9999 ? 'nunca' : fechaCortaDorm(r.fv)}<span class="dorm-mini">${r.d >= 9999 ? '' : haceDorm(r.d)}</span></td>
+        <td class="n">${r.co > 0 ? (maxD >= LIQ_PCT_MIN ? Math.min(maxD, 99) + '%' : '<span class="t-down">' + maxD + '%</span>') : '—'}</td>
+        <td>${sel}</td>
+        <td class="n">${c ? L0(c.precio) : ''}</td>
+        <td class="n">${c ? `${L0(c.gan)}<span class="dorm-mini">${Math.round(c.margen)}% · total ${L0(c.gan * r.s)}</span>` : ''}</td>
+        <td class="dorm-idea">${ideaDorm(r, maxD, R)}</td>
+        <td>${w && pct && pct !== enWeb ? `<button class="action-btn" onclick="aplicarDormFila(${i})">Aplicar</button>` : w && enWeb ? `<button class="action-btn" title="Quitar el descuento de la web" onclick="aplicarDormFila(${i},true)">Quitar</button>` : ''}</td>
+      </tr>`;
+    }).join('') + '</tbody></table></div>';
+
+  h += `<p class="an-nota" style="margin-top:.6rem">★ = sugerida por antigüedad. "Máx. rebaja" es el descuento más grande que todavía deja tu ${m}% de margen; en rojo, cuando ni el 15% cabe.
+    La rebaja se calcula sobre el precio de RMS y se aplica como descuento del producto en la página${pctWeb ? `; mientras el descuento web del ${pctWeb}% esté activo, la página usa el mayor de los dos` : ''}.
+    En la tienda física cobrá el mismo precio. ${sinCosto ? sinCosto + ' productos no tienen costo en RMS y no se pueden calcular.' : ''}</p>`;
+  return h;
+}
+
+function pintarDormido() {
+  const el = document.getElementById('dormCuerpo');
+  if (el && ANALITICA && ANALITICA.rms) el.innerHTML = htmlDormido(ANALITICA.rms);
+}
+
+async function aplicarDormido(pares) {
+  if (!allProducts.length) { setStatus('Cargando los productos de la página…', 'loading'); await loadProducts(); }
+  else if (!liqModificada) await loadLiquidacion();
+  let ok = 0, faltan = 0;
+  pares.forEach(([r, pct]) => {
+    const p = webDeDorm(r);
+    if (!p) { faltan++; return; }
+    const k = liqKey(p.nombre);
+    if (pct) LIQ.set(k, normalizarPct(pct)); else LIQ.delete(k);
+    ok++;
+  });
+  if (!ok) { setStatus('Ninguno de esos productos está en la página (revisá que tengan existencia y el mismo nombre).', 'error'); pintarDormido(); return; }
+  setStatus('Guardando los descuentos…', 'loading');
+  try { await guardarLiquidacion(); }
+  catch (e) { setStatus('No se pudo guardar: ' + e.message, 'error'); return; }
+  actualizarContadorLiq();
+  pintarDormido();
+  setStatus(`🏷️ Listo: ${ok} producto${ok === 1 ? '' : 's'} con el cambio en la web${faltan ? ` · ${faltan} no están en la página` : ''}. Se ve en la tienda en 1–2 minutos.`, 'success');
+}
+function aplicarDormFila(i, quitar) {
+  const R = ANALITICA.rms, r = (R.muertos || [])[i];
+  if (!r) return;
+  const m = margenMinDorm();
+  const pct = quitar ? 0 : (DORM_SEL[i] !== undefined ? DORM_SEL[i] : capDorm(tramoDorm(r), maxDescDorm(r, m)));
+  aplicarDormido([[r, pct]]);
+}
+function aplicarDormEstrategia(i) {
+  const e = (window._dormEst || [])[i];
+  if (!e || !e.pares.length) return;
+  if (!confirm(`¿Poner "${e.t}" en la página a ${e.pares.length} productos?\n\nCada uno queda con su descuento (en promedio ${e.prom}%) y al menos ${margenMinDorm()}% de margen. Se puede quitar después desde aquí o en Productos.`)) return;
+  aplicarDormido(e.pares);
+}
+
 function heatDiaHora(dh) {
   const horas = [...new Set(dh.map(x => x.h))].filter(h => h >= 7 && h <= 21).sort((a, b) => a - b);
   const max = Math.max(1, ...dh.map(x => x.v));
@@ -4612,14 +4805,11 @@ function renderAnalitica() {
     anSec('Más vendidos (30 días)', 'en la tienda física y web', anTabla([
       { t: 'Producto', f: r => escH(r.n) + marcaWeb(r.n, r.s) }, { t: 'Unid.', n: 1, f: r => r.u }, { t: 'Venta', n: 1, f: r => L0(r.v) }, { t: 'Quedan', n: 1, f: r => r.s }
     ], R.top30 || [])) + `</div>`;
-  h += `<div class="an-grid2">` +
-    anSec('Sin movimiento', `${R.muertosTot.k} productos sin ventas en 1 año · ${L0(R.muertosTot.v)} a costo`, anTabla([
-      { t: 'Producto', f: r => escH(r.n) }, { t: 'Categoría', f: r => escH(r.c) }, { t: 'Unid.', n: 1, f: r => r.s }, { t: 'A costo', n: 1, f: r => L0(r.v) },
-      { t: 'Última venta', n: 1, f: r => r.d >= 9999 ? 'nunca' : 'hace ' + r.d + ' d' }
-    ], R.muertos || []), 'anMuertos') +
-    anSec('Margen bajo', 'menos de 25% sobre el precio sin ISV', anTabla([
+  h += anSec('Capital dormido', `${R.muertosTot.k} productos sin ventas en 1 año · ${L0(R.muertosTot.v)} a costo · promociones que mantienen un margen mínimo`,
+    `<div id="dormCuerpo">${htmlDormido(R)}</div>`, 'anMuertos');
+  h += anSec('Margen bajo', 'menos de 25% sobre el precio sin ISV', anTabla([
       { t: 'Producto', f: r => escH(r.n) }, { t: 'Precio', n: 1, f: r => L0(r.p) }, { t: 'Costo', n: 1, f: r => L0(r.co) }, { t: 'Margen', n: 1, f: r => r.m + '%' }
-    ], R.margenBajo || [], 'Ningún producto con margen bajo. 👍')) + `</div>`;
+    ], R.margenBajo || [], 'Ningún producto con margen bajo. 👍'));
 
   // Clientes y cartera
   const plantillaReact = 'Hola {primer_nombre}, ¡tanto tiempo! Te escribimos de Gaby\'s Fashion: llegaron novedades que te pueden gustar. Mirá la tienda: https://gabysfashion.netlify.app';
@@ -4685,7 +4875,14 @@ function exportAnalitica() {
     { nombre: 'Contado y crédito', filas: (R.pago || []).map(p => ({ Mes: p.m, Contado: p.co, Crédito: p.cr, Abonos: ((R.abonos || []).find(a => a.m === p.m) || {}).v || 0 })) },
     { nombre: 'Categorías', filas: (R.categorias || []).map(c => ({ Categoría: c.n, 'Venta 90 d': c.v, 'Venta 90 d anteriores': c.va, 'Costo 90 d': c.c, Unidades: c.u })) },
     { nombre: 'Reponer', filas: (R.reponer || []).map(r => ({ Producto: r.n, Categoría: r.c, 'En tienda': r.s, 'Vendidos 90 d': r.u90, 'Días que alcanza': r.dc })) },
-    { nombre: 'Sin movimiento', filas: (R.muertos || []).map(r => ({ Producto: r.n, Categoría: r.c, Unidades: r.s, 'Valor a costo': r.v, 'Días sin venta': r.d >= 9999 ? 'nunca' : r.d })) },
+    { nombre: 'Capital dormido', filas: (R.muertos || []).map((r, i) => {
+      const m = margenMinDorm(), maxD = maxDescDorm(r, m);
+      const pct = DORM_SEL[i] !== undefined ? DORM_SEL[i] : capDorm(tramoDorm(r), maxD);
+      const c = pct ? calcDorm(r, pct) : null;
+      return { Producto: r.n, Código: r.k || '', Categoría: r.c, Unidades: r.s, Precio: r.p, 'Costo unidad': r.co, 'Valor a costo': r.v,
+        'Último ingreso': r.fi || '', 'Última venta': r.d >= 9999 ? 'nunca' : (r.fv || r.d), [`Rebaja máx. (margen ${m}%)`]: r.co > 0 ? maxD : '',
+        'Promo sugerida %': pct || '', 'Precio con promo': c ? c.precio : '', 'Ganancia por unidad': c ? Math.round(c.gan) : '', 'Ganancia total': c ? Math.round(c.gan * r.s) : '' };
+    }) },
     { nombre: 'Margen bajo', filas: (R.margenBajo || []).map(r => ({ Producto: r.n, Precio: r.p, Costo: r.co, 'Margen %': r.m, Existencia: r.s })) },
     { nombre: 'Más vendidos 90 d', filas: (R.top90 || []).map(r => ({ Producto: r.n, Categoría: r.c, Unidades: r.u, Venta: r.v, Quedan: r.s })) },
     { nombre: 'Reactivar', filas: (R.reactivar || []).map(c => ({ Cliente: c.n, Teléfono: c.t, Compras: c.k, Total: c.v, 'Días sin comprar': c.d })) },

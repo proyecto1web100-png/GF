@@ -2046,20 +2046,22 @@ let DESC_CAT = {};
 
 // Todos los precios salen redondeados a lempiras, con o sin descuento.
 // Los descuentos no se suman. Durante el descuento web gana el mayor entre
-// el web y el de la categoría; los descuentos por producto (liquidación)
-// solo valen cuando no hay descuento web, como antes.
+// el web, el de la categoría y el del producto (liquidación del capital
+// dormido); sin descuento web, el mayor entre categoría y producto.
 function aplicarLiquidacion(p) {
   const base = getPrecioNum(p);
   if (!(base > 0)) return p;                   // "Consultar": no aplica
   p.precio = liqFormato(base, p.precio);
   const pctCat = DESC_CAT[sinTildes(p.categoria || inferCat(p.nombre))] || 0;
   if (promoVigente()) {
-    const usaCat = pctCat > PROMO_WEB.pct;
-    p.promoWeb       = !usaCat;
-    p.liquidacion    = usaCat;
-    p.descuentoTipo  = usaCat ? 'categoria' : 'web';
+    const pctProd = LIQ_MAP.get(liqKey(p.nombre)) || 0;
+    const pctOtro = Math.max(pctCat, pctProd);
+    const usaOtro = pctOtro > PROMO_WEB.pct;
+    p.promoWeb       = !usaOtro;
+    p.liquidacion    = usaOtro;
+    p.descuentoTipo  = !usaOtro ? 'web' : pctCat >= pctProd ? 'categoria' : 'producto';
     p.precioOriginal = p.precio;
-    p.descuentoPct   = usaCat ? pctCat : PROMO_WEB.pct;
+    p.descuentoPct   = usaOtro ? pctOtro : PROMO_WEB.pct;
     p.precio         = liqFormato(Math.round(base * (1 - p.descuentoPct / 100)), p.precio);
     return p;
   }
