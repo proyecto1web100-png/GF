@@ -461,9 +461,14 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
       <div class="nav-item" onclick="goTo('cuentasweb')"><span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="11" r="2.5"/><path d="M14 10h4M14 14h4M4 18c1-2 2.5-3 4.5-3s3.5 1 4.5 3"/></svg></span> Cuentas Web</div>
       <div class="nav-item" onclick="goTo('ventas')"><span class="icon"><svg viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span> Ventas</div>
       <div class="nav-item" onclick="goTo('cobros')"><span class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg></span> Cuentas por Cobrar</div>
+      <div class="nav-item" onclick="goTo('analitica')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span> Analítica</div>
+      <div class="nav-item" onclick="goTo('pedidos')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M5.5 7.5h13l-1 12.5h-11z"/><path d="M9 7.5a3 3 0 0 1 6 0"/></svg></span> Pedidos Web</div>
+      <div class="nav-item" onclick="goTo('pendientes')"><span class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10l2.5 2.5L16 7"/><line x1="8" y1="16" x2="16" y2="16"/></svg></span> Pendientes</div>
       <div class="nav-section">Configuración</div>
       <div class="nav-item" onclick="goTo('settings')"><span class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span> Apariencia</div>
       <div class="nav-item" onclick="goTo('store')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span> Info Tienda</div>
+      <div class="nav-item" onclick="goTo('promos')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.4"/></svg></span> Promociones</div>
+      <div class="nav-item" onclick="goTo('cupones')"><span class="icon"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><line x1="10" y1="8" x2="10" y2="16" stroke-dasharray="2 2"/></svg></span> Cupones</div>
       <div class="nav-section">Herramientas</div>
       <div class="nav-item" onclick="openFotosRapidas()" style="color:var(--gold);border-left-color:rgba(201,168,76,0.3)"><span class="icon"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span> Fotos Rápidas</div>
       <div class="nav-section">Accesos</div>
@@ -551,6 +556,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
           </select>
           <button class="action-btn" onclick="loadProducts()">↺ Recargar</button>
           <button class="action-btn" onclick="openDuplicados()" title="Buscar artículos con nombres casi idénticos">🔍 Duplicados</button>
+          <button class="action-btn" onclick="exportProductosExcel()">↓ Excel</button>
           <span style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.3rem 0.7rem;border-radius:6px;background:rgba(216,84,79,0.12);border:1px solid rgba(216,84,79,0.35);color:#ff6b64;font-size:0.62rem;letter-spacing:0.08em">
             🏷️ DESCUENTOS: <b id="liqCount">0</b>
             <label for="liqPctInput" style="opacity:0.75" title="Se aplica a las filas que tengas seleccionadas con el check de la izquierda">· aplicar a seleccionados</label>
@@ -626,12 +632,9 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
             </div>
             <div class="setting-row">
               <span class="setting-label">Texto del botón principal</span>
-              <input class="setting-input" id="heroBtnText" value="Explorar Colección">
+              <input class="setting-input" id="heroBtnText" value="Ver catálogo">
             </div>
-            <div class="setting-row">
-              <span class="setting-label">Etiqueta decorativa (arriba del título)</span>
-              <input class="setting-input" id="heroOrnament" value="✦ Colección Exclusiva ✦">
-            </div>
+            <input type="hidden" id="heroOrnament" value="">
             <button class="save-settings-btn" onclick="saveSettings()">Guardar texto</button>
           </div>
 
@@ -643,11 +646,11 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
               <input class="setting-input" id="catalogTitle" value="Colección Destacada">
             </div>
             <div class="setting-row">
-              <span class="setting-label">Columnas por defecto (escritorio)</span>
+              <span class="setting-label">Vista del catálogo en el celular</span>
               <select class="setting-select" id="defaultCols">
-                <option value="2">2 columnas</option>
-                <option value="3" selected>3 columnas</option>
-                <option value="4">4 columnas</option>
+                <option value="2" selected>2 columnas</option>
+                <option value="3">3 columnas</option>
+                <option value="lista">Lista</option>
               </select>
             </div>
             <div class="setting-row">
@@ -714,6 +717,109 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
         </div>
       </div>
 
+      <!-- ANALÍTICA (v9) -->
+      <div class="page" id="page-analitica">
+        <div class="toolbar">
+          <select class="filter-cat" id="anDias" onchange="loadAnalitica(true)" title="Período para lo que pasa en la página web">
+            <option value="7">Web: últimos 7 días</option>
+            <option value="30" selected>Web: últimos 30 días</option>
+            <option value="90">Web: últimos 90 días</option>
+          </select>
+          <button class="action-btn" onclick="loadAnalitica(true)">↻ Actualizar</button>
+          <button class="action-btn" onclick="exportAnalitica()">↓ Excel</button>
+          <span class="an-nota" id="anGenerado"></span>
+        </div>
+        <div id="anSync" class="an-sync"></div>
+        <div id="anCuerpo"><div class="table-loading" style="display:flex"><div class="spinner"></div><div>Cargando analítica...</div></div></div>
+      </div>
+
+      <!-- PEDIDOS WEB (v9) -->
+      <div class="page" id="page-pedidos">
+        <div class="toolbar">
+          <select class="filter-cat" id="pedFiltro" onchange="renderPedidos()">
+            <option value="">Todos los pedidos</option>
+            <option value="pendiente" selected>Pendientes</option>
+            <option value="vendido">Vendidos</option>
+            <option value="no_concretado">No concretados</option>
+          </select>
+          <input class="search-admin" id="pedBuscar" type="text" placeholder="Buscar por número, producto o cliente..." oninput="renderPedidos()">
+          <button class="action-btn" onclick="loadPedidos()">↻ Actualizar</button>
+          <button class="action-btn" onclick="exportPedidos()">↓ Excel</button>
+        </div>
+        <div class="stats-grid" id="pedStats"></div>
+        <p class="an-ayuda">Cada vez que un cliente toca "Preguntar por WhatsApp" en el carrito queda aquí, con el número que aparece en su mensaje (ej. <b>Pedido web W3K9Q</b>). Marcá si se vendió para medir cuánto vende la página.</p>
+        <div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th>Productos</th><th style="text-align:right">Total</th><th>Cupón</th><th>Estado</th></tr></thead><tbody id="pedBody"></tbody></table></div>
+      </div>
+
+      <!-- PENDIENTES (v9): sin foto y recién llegados -->
+      <div class="page" id="page-pendientes">
+        <div class="toolbar">
+          <select class="filter-cat" id="penFiltro" onchange="renderPendientes()">
+            <option value="sinfoto">Visibles sin foto</option>
+            <option value="nuevos">Recién llegados a la página</option>
+            <option value="vendidos">Más vendidos sin foto (RMS, 90 días)</option>
+          </select>
+          <button class="action-btn" onclick="openFotosRapidas()">📷 Fotos Rápidas</button>
+          <button class="action-btn primary ml-auto" onclick="saveChanges()">Guardar cambios</button>
+        </div>
+        <p class="an-ayuda" id="penAyuda"></p>
+        <div class="table-wrap"><table><thead><tr><th>Foto</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Existencia</th><th>En la página desde</th><th style="text-align:center">Nuevo</th></tr></thead><tbody id="penBody"></tbody></table></div>
+      </div>
+
+      <!-- PROMOCIONES (v9) -->
+      <div class="page" id="page-promos">
+        <div class="settings-grid">
+          <div class="settings-card">
+            <div class="settings-card-title">Descuento web</div>
+            <div class="settings-card-sub">Rebaja a todos los precios de la tienda en línea, solo para pedidos desde la página. Con fechas se prende y se apaga sola (hora de Honduras).</div>
+            <label class="horario-check"><input type="checkbox" id="promoWebActiva" checked> Descuento web activo</label>
+            <div class="setting-row" style="margin-top:1rem"><span class="setting-label">Porcentaje de descuento</span><input class="setting-input" id="promoWebPct" type="number" min="1" max="70" step="1" value="20"></div>
+            <div class="promo-fechas">
+              <div class="setting-row"><span class="setting-label">Desde (opcional)</span><input class="setting-input" id="promoWebDesde" type="date"></div>
+              <div class="setting-row"><span class="setting-label">Hasta (opcional)</span><input class="setting-input" id="promoWebHasta" type="date"></div>
+            </div>
+            <div class="setting-row"><span class="setting-label">Texto de la franja de arriba ({pct} = el porcentaje)</span><input class="setting-input" id="promoFranja" placeholder="20% de descuento en toda la tienda, solo en la página web"></div>
+            <div class="setting-row"><span class="setting-label">Condiciones (se muestran al tocar "Condiciones")</span><textarea class="setting-textarea" id="promoCondiciones" placeholder="Ej: Válido solo para pedidos hechos desde la página web. No acumulable con otros descuentos. Hasta agotar existencias."></textarea></div>
+            <div id="promoAvisoCosto" class="promo-aviso"></div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">Descuento por categoría</div>
+            <div class="settings-card-sub">Rebaja para una categoría entera. No se suma con el descuento web: el cliente ve el mayor de los dos.</div>
+            <div id="descCatLista" class="desc-cat-lista"></div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">Catálogo</div>
+            <div class="settings-card-sub">"Nuevo" se pone solo a lo que entró a la página (o volvió a tener existencia) en los últimos días. En Productos se puede forzar Sí o No.</div>
+            <div class="setting-row"><span class="setting-label">Días que un producto se ve como "Nuevo"</span><input class="setting-input" id="diasNuevo" type="number" min="1" max="60" value="7"></div>
+            <div class="setting-row"><span class="setting-label">Categorías ocultas en la tienda</span><div id="catOcultasLista" class="cat-ocultas"></div></div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">Destacados</div>
+            <div class="settings-card-sub">Salen primero en el catálogo, en este orden, con la etiqueta "Destacado". También se marcan con la ★ en Productos.</div>
+            <div class="setting-row" style="position:relative">
+              <input class="setting-input" id="destBuscar" placeholder="Buscar un producto para agregar..." oninput="destSugerir(this.value)" autocomplete="off">
+              <div id="destSugerencias" class="dest-sug"></div>
+            </div>
+            <ol id="destLista" class="dest-lista"></ol>
+          </div>
+        </div>
+        <button class="save-settings-btn" style="max-width:420px;margin-top:1.2rem" onclick="guardarPromos()">Guardar promociones</button>
+      </div>
+
+      <!-- CUPONES (v9) -->
+      <div class="page" id="page-cupones">
+        <div class="toolbar">
+          <button class="action-btn" onclick="cuponNuevo()">+ Nuevo cupón</button>
+          <button class="action-btn" onclick="loadCupones()">↻ Actualizar</button>
+          <button class="action-btn primary ml-auto" onclick="guardarCupones()">Guardar cupones</button>
+        </div>
+        <p class="an-ayuda">El cliente escribe el código en el carrito. Se aplica sobre el total ya con descuentos y se vuelve a revisar cuando llega el pedido, así que un cupón vencido o agotado no pasa. "Usos" cuenta los pedidos que lo trajeron.</p>
+        <div class="table-wrap"><table><thead><tr><th>Código</th><th>Tipo</th><th>Valor</th><th>Compra mínima (L.)</th><th>Desde</th><th>Hasta</th><th>Usos máx.</th><th>Usos</th><th>Activo</th><th>Nota</th><th></th></tr></thead><tbody id="cupBody"></tbody></table></div>
+      </div>
+
       <!-- CLIENTES -->
       <div class="page" id="page-clientes">
         <div class="page-header">
@@ -724,7 +830,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
           <div style="display:flex;gap:0.7rem;align-items:center;">
             <button class="action-btn" onclick="loadClientesFromSheet()">↻ Actualizar</button>
             <button class="action-btn" onclick="limpiarDuplicados()">Limpiar duplicados</button>
-            <button class="action-btn" onclick="exportClientes()">↓ Exportar CSV</button>
+            <button class="action-btn" onclick="exportClientes()">↓ Excel</button>
           </div>
         </div>
 
@@ -809,25 +915,19 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
           </div>
 
           <div class="settings-card">
-            <div class="settings-card-title">Descuento web</div>
-            <div class="settings-card-sub">Rebaja a todos los precios de la tienda en línea, solo para pedidos desde la página. Mientras está activo reemplaza a los descuentos por producto.</div>
-            <label class="horario-check"><input type="checkbox" id="promoWebActiva" checked> Descuento web activo</label>
-            <div class="setting-row" style="margin-top:1rem"><span class="setting-label">Porcentaje de descuento</span><input class="setting-input" id="promoWebPct" type="number" min="1" max="70" step="1" value="20"></div>
-            <button class="save-settings-btn" onclick="saveSettings()">Guardar descuento</button>
-          </div>
-
-          <div class="settings-card">
-            <div class="settings-card-title">Mensaje de WhatsApp</div>
-            <div class="settings-card-sub">Texto predeterminado cuando un cliente hace clic en "Preguntar"</div>
-            <div class="setting-row"><span class="setting-label">Mensaje de producto</span><textarea class="setting-textarea" id="waMsgProduct" placeholder="Hola Gaby's Fashion! Me interesa: {nombre} — {precio}"></textarea></div>
-            <div class="setting-row"><span class="setting-label">Mensaje botón general</span><textarea class="setting-textarea" id="waMsgGeneral" placeholder="Hola Gaby's Fashion! Me gustaría ver sus productos disponibles"></textarea></div>
+            <div class="settings-card-title">Mensajes de WhatsApp</div>
+            <div class="settings-card-sub">Lo que va escrito cuando el cliente toca un botón de WhatsApp en la tienda. Vacío = el texto de siempre.</div>
+            <div class="setting-row"><span class="setting-label">Primera línea del pedido (carrito)</span><textarea class="setting-textarea" id="waMsgProduct" placeholder="Hola Gaby's Fashion, quisiera preguntar por los siguientes productos:"></textarea></div>
+            <div class="setting-row"><span class="setting-label">Botones generales ("Escríbenos por WhatsApp")</span><textarea class="setting-textarea" id="waMsgGeneral" placeholder="Hola Gaby's Fashion! Me gustaría ver sus productos disponibles"></textarea></div>
+            <div class="setting-row"><span class="setting-label">Recordatorio de saldo (Cuentas por Cobrar)</span><textarea class="setting-textarea" id="waMsgCobro" placeholder="Hola {nombre}, le saludamos de Gaby's Fashion. Le recordamos que tiene un saldo pendiente de {saldo}. Su último abono fue de {ultimo_abono} el {fecha_ultimo_abono}. ¡Gracias!"></textarea></div>
+            <div class="an-ayuda" style="margin:0 0 1rem">En el recordatorio se puede usar: {nombre}, {primer_nombre}, {saldo}, {ultimo_abono}, {fecha_ultimo_abono}.</div>
             <button class="save-settings-btn" onclick="saveSettings()">Guardar mensajes</button>
           </div>
 
           <div class="settings-card">
             <div class="settings-card-title">Pie de página</div>
-            <div class="settings-card-sub">Texto del footer de la tienda</div>
-            <div class="setting-row"><span class="setting-label">Texto copyright</span><input class="setting-input" id="footerText" value="© 2025 Gaby's Fashion · Honduras"></div>
+            <div class="settings-card-sub">Texto del footer de la tienda. {año} se cambia solo por el año actual.</div>
+            <div class="setting-row"><span class="setting-label">Texto copyright</span><input class="setting-input" id="footerText" value="© {año} Gaby's Fashion · Honduras"></div>
             <div class="setting-row">
               <div class="toggle-row">
                 <span class="setting-label" style="margin:0">Mostrar enlaces en footer</span>
@@ -958,7 +1058,7 @@ button,select,input[type="checkbox"],input[type="color"]{cursor:pointer}
           </div>
           <div style="display:flex;gap:0.7rem;align-items:center;">
             <button class="action-btn primary" onclick="loadCobros()">↻ Actualizar</button>
-            <button class="action-btn" onclick="exportCobros()">↓ Exportar CSV</button>
+            <button class="action-btn" onclick="exportCobros()">↓ Excel</button>
           </div>
         </div>
 
@@ -1364,7 +1464,7 @@ function doLogout(auto = false) {
 }
 
 // ── NAV ──────────────────────────────────────────────────────
-const pageTitles = { dashboard:'Dashboard', products:'Productos', categorias:'Categorías', clientes:'Clientes', settings:'Apariencia', store:'Info Tienda', ventas:'Ventas & Reportes', cobros:'Cuentas por Cobrar', cuentasweb:'Cuentas Web' };
+const pageTitles = { dashboard:'Dashboard', products:'Productos', categorias:'Categorías', clientes:'Clientes', settings:'Apariencia', store:'Info Tienda', ventas:'Ventas & Reportes', cobros:'Cuentas por Cobrar', cuentasweb:'Cuentas Web', analitica:'Analítica', pedidos:'Pedidos Web', pendientes:'Pendientes', promos:'Promociones', cupones:'Cupones' };
 function goTo(page) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -1384,6 +1484,11 @@ function goTo(page) {
   if (page === 'ventas') loadVentas();
   if (page === 'cobros') loadCobros();
   if (page === 'cuentasweb') loadCuentasWeb();
+  if (page === 'analitica') loadAnalitica();
+  if (page === 'pedidos') loadPedidos();
+  if (page === 'pendientes') renderPendientes();
+  if (page === 'promos') loadPromos();
+  if (page === 'cupones') loadCupones();
   if (window.innerWidth < 768) document.getElementById('sidebar').classList.remove('open');
 }
 
@@ -1836,7 +1941,7 @@ function renderTable(products) {
       <td>${buildSubcatSelect(idx, p.categoria||'', p.subcategoria||'')}</td>
       <td><input class="cell-input price-input" value="${esc(p.precio||'')}" onchange="upd(${idx},'precio',this.value)" oninput="markMod(${idx},this)"></td>
       <td><input class="cell-input desc-input" value="${esc(p.descripcion||'')}" onchange="upd(${idx},'descripcion',this.value)" oninput="markMod(${idx},this)"></td>
-      <td style="text-align:center"><input type="checkbox" class="nuevo-check" ${isNew?'checked':''} onchange="upd(${idx},'nuevo',this.checked?'SI':'')"></td>
+      <td style="text-align:center;white-space:nowrap">${nuevoSelect(idx, p)}<button class="star-btn ${(typeof DEST!=='undefined'&&DEST.includes(p.nombre))?'on':''}" id="star-${idx}" onclick="toggleDestacado(${idx})" title="Destacado: sale primero en la tienda">★</button></td>
       <td style="text-align:center">${buildLiqSelect(idx, liqPctDe(p))}</td>
       <td style="text-align:center">
         <label class="vis-toggle" title="${isHidden?'Oculto — clic para mostrar':'Visible — clic para ocultar'}">
@@ -2111,6 +2216,7 @@ function saveSettings() {
     promoWebPct:    document.getElementById('promoWebPct').value,
     waMsgProduct: document.getElementById('waMsgProduct').value,
     waMsgGeneral: document.getElementById('waMsgGeneral').value,
+    waMsgCobro:   document.getElementById('waMsgCobro').value,
     footerText:   document.getElementById('footerText').value,
     showFooterLinks: document.getElementById('showFooterLinks').checked,
   };
@@ -2876,9 +2982,9 @@ function renderCobros(list) {
     // Botón recordatorio WhatsApp
     let waBtn;
     if (telWA) {
-      const msg = `Hola ${c.nombre} 👋, le saludamos de Gaby's Fashion. Le recordamos amablemente que tiene un saldo pendiente de ${fmtL(c.saldo)}. Cualquier abono lo puede coordinar por este medio. ¡Gracias! 🌸`;
+      const msg = mensajeCobro(c);
       const url = `https://wa.me/${telWA}?text=${encodeURIComponent(msg)}`;
-      waBtn = `<a href="${url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:0.35rem;background:rgba(76,175,122,0.12);border:1px solid rgba(76,175,122,0.35);color:var(--green);font-size:0.62rem;letter-spacing:0.08em;text-transform:uppercase;padding:0.45rem 0.7rem;border-radius:var(--radius);text-decoration:none;white-space:nowrap;" title="Enviar recordatorio por WhatsApp">💬 Recordar</a>`;
+      waBtn = `<a href="${url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:0.35rem;background:rgba(76,175,122,0.12);border:1px solid rgba(76,175,122,0.35);color:var(--green);font-size:0.62rem;letter-spacing:0.08em;text-transform:uppercase;padding:0.45rem 0.7rem;border-radius:var(--radius);text-decoration:none;white-space:nowrap;" title="Enviar recordatorio por WhatsApp" onclick="marcarRecordado('${telWA}');setTimeout(filterCobros,300)">💬 Recordar</a>${textoRecordado(telWA)}`;
     } else {
       waBtn = '<span style="color:var(--text-dim);font-size:0.68rem;">Sin teléfono</span>';
     }
@@ -2979,6 +3085,17 @@ function renderBannerSlides() {
           <input class="setting-input" value="${s.subtitulo||''}" placeholder="Ej: Verano 2025" oninput="bannerSlides[${i}].subtitulo=this.value">
         </div>
       </div>
+      <div style="display:flex;gap:0.6rem;">
+        <div style="flex:1;display:flex;flex-direction:column;gap:0.4rem;">
+          <label style="font-size:0.6rem;letter-spacing:0.15em;color:var(--text-muted);">Mostrar desde (opcional)</label>
+          <input class="setting-input" type="date" value="${String(s.desde||'').slice(0,10)}" oninput="bannerSlides[${i}].desde=this.value">
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:0.4rem;">
+          <label style="font-size:0.6rem;letter-spacing:0.15em;color:var(--text-muted);">Hasta (opcional)</label>
+          <input class="setting-input" type="date" value="${String(s.hasta||'').slice(0,10)}" oninput="bannerSlides[${i}].hasta=this.value">
+        </div>
+      </div>
+      ${(s.hasta && String(s.hasta).slice(0,10) < hoyISO()) ? '<div style="font-size:0.62rem;color:#ff8f8a;">Ya venció: no se muestra en la tienda.</div>' : ''}
     </div>
   `).join('');
 }
@@ -3818,6 +3935,769 @@ async function fotosSaveAll() {
 }
 // ─────────────────────────────────────────────────────────────
 
+</script>
+<style>
+/* ══ v9 · Analítica, pedidos, pendientes, promociones, cupones ══════════ */
+.an-nota{font-size:.62rem;color:var(--text-dim);letter-spacing:.06em}
+.an-ayuda{font-size:.7rem;color:var(--text-muted);line-height:1.7;margin:0 0 1.1rem;max-width:62rem}
+.an-sync{margin-bottom:1.2rem}
+.an-sync-card{display:flex;flex-wrap:wrap;gap:.6rem 1.6rem;align-items:center;padding:.9rem 1.1rem;border:1px solid rgba(255,255,255,.08);border-left:3px solid var(--green);background:var(--dark-2);border-radius:var(--radius);font-size:.74rem}
+.an-sync-card.warn{border-left-color:var(--gold)}.an-sync-card.bad{border-left-color:var(--red)}
+.an-sync-card b{color:var(--text)}.an-sync-card details{width:100%}
+.an-sync-card pre{white-space:pre-wrap;font-size:.62rem;color:var(--text-muted);max-height:260px;overflow:auto;margin-top:.5rem;background:var(--dark-3);padding:.7rem;border-radius:var(--radius)}
+.an-sec{background:var(--dark-2);border:1px solid var(--border);padding:1.3rem 1.4rem;margin-bottom:1.2rem;border-radius:var(--radius)}
+.an-sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.an-sec-h h3{font-family:'Cormorant Garamond',serif;font-weight:400;font-size:1.3rem;color:var(--gold);margin:0}
+.an-sec-h p{font-size:.64rem;color:var(--text-dim);margin:0}
+.an-grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.an-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.8rem;margin-bottom:1.2rem}
+.an-kpi{background:var(--dark-3);border:1px solid rgba(255,255,255,.06);border-top:2px solid rgba(201,168,76,.5);padding:.9rem 1rem;border-radius:var(--radius)}
+.an-kpi .k-l{font-size:.56rem;letter-spacing:.18em;text-transform:uppercase;color:var(--text-muted);margin-bottom:.45rem}
+.an-kpi .k-v{font-family:'Cormorant Garamond',serif;font-size:1.55rem;color:var(--text);line-height:1.1}
+.an-kpi .k-s{font-size:.62rem;color:var(--text-muted);margin-top:.35rem;line-height:1.4}
+.an-kpi.up{border-top-color:var(--green)}.an-kpi.down{border-top-color:var(--red)}.an-kpi.warn{border-top-color:var(--gold)}
+.t-up{color:var(--green)}.t-down{color:var(--red)}
+.an-consejos{display:grid;gap:.6rem}
+.an-consejo{display:grid;grid-template-columns:2rem 1fr auto;gap:.8rem;align-items:start;padding:.85rem 1rem;background:var(--dark-3);border:1px solid rgba(255,255,255,.06);border-left:3px solid var(--text-dim);border-radius:var(--radius)}
+.an-consejo.alta{border-left-color:var(--red)}.an-consejo.media{border-left-color:var(--gold)}.an-consejo.bien{border-left-color:var(--green)}
+.an-consejo .c-i{font-size:1.15rem;line-height:1}
+.an-consejo .c-t{font-size:.8rem;color:var(--text);font-weight:500;margin-bottom:.25rem}
+.an-consejo .c-x{font-size:.7rem;color:var(--text-muted);line-height:1.6}
+.an-consejo button{white-space:nowrap}
+.an-tabla{width:100%;border-collapse:collapse;font-size:.72rem}
+.an-tabla th{text-align:left;font-size:.56rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-muted);font-weight:500;padding:.45rem .6rem;border-bottom:1px solid rgba(255,255,255,.08)}
+.an-tabla td{padding:.45rem .6rem;border-bottom:1px solid rgba(255,255,255,.04)}
+.an-tabla td.n,.an-tabla th.n{text-align:right;white-space:nowrap}
+.an-scroll{max-height:380px;overflow:auto}
+.an-tag{display:inline-block;font-size:.55rem;letter-spacing:.08em;text-transform:uppercase;padding:.12rem .45rem;border-radius:999px;border:1px solid rgba(255,255,255,.15);color:var(--text-muted);margin-left:.35rem}
+.an-tag.rojo{color:#ff8f8a;border-color:rgba(216,84,79,.45)}.an-tag.oro{color:var(--gold);border-color:rgba(201,168,76,.45)}.an-tag.verde{color:var(--green);border-color:rgba(76,175,122,.45)}
+.an-barra{display:grid;grid-template-columns:minmax(110px,34%) 1fr auto;gap:.6rem;align-items:center;font-size:.7rem;padding:.25rem 0}
+.an-barra .b{height:8px;background:rgba(255,255,255,.05);border-radius:4px;overflow:hidden}
+.an-barra .b i{display:block;height:100%;background:linear-gradient(90deg,rgba(201,168,76,.5),var(--gold));border-radius:4px}
+.an-heat{border-collapse:separate;border-spacing:3px;font-size:.6rem;width:100%}
+.an-heat td{text-align:center;padding:.35rem 0;border-radius:4px;color:var(--text)}
+.an-heat th{font-weight:400;color:var(--text-muted);font-size:.58rem}
+.an-wa{display:inline-flex;align-items:center;gap:.3rem;background:rgba(76,175,122,.1);border:1px solid rgba(76,175,122,.35);color:var(--green);font-size:.6rem;padding:.25rem .55rem;border-radius:var(--radius);text-decoration:none;white-space:nowrap}
+.an-error{padding:1.4rem;border:1px solid rgba(216,84,79,.35);background:rgba(216,84,79,.07);border-radius:var(--radius);font-size:.78rem;line-height:1.7}
+.promo-fechas{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.promo-aviso{font-size:.68rem;line-height:1.6;color:#ffb3ae}
+.promo-aviso:empty{display:none}
+.desc-cat-lista{display:grid;gap:.35rem;max-height:420px;overflow:auto}
+.desc-cat-fila{display:grid;grid-template-columns:1fr 4.5rem 5rem;gap:.6rem;align-items:center;font-size:.72rem}
+.desc-cat-fila input{padding:.35rem .5rem;text-align:right}
+.desc-cat-fila small{color:var(--text-dim);text-align:right}
+.cat-ocultas{display:grid;grid-template-columns:1fr 1fr;gap:.3rem .8rem;font-size:.7rem}
+.cat-ocultas label{display:flex;gap:.4rem;align-items:center;cursor:pointer}
+.dest-sug{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--dark-3);border:1px solid var(--border);border-radius:var(--radius);max-height:240px;overflow:auto;display:none}
+.dest-sug div{padding:.45rem .7rem;font-size:.7rem;cursor:pointer}.dest-sug div:hover{background:rgba(201,168,76,.1)}
+.dest-lista{margin:0;padding-left:1.2rem;display:grid;gap:.3rem;font-size:.72rem}
+.dest-lista li span{display:inline-flex;gap:.25rem;margin-left:.5rem}
+.dest-lista button,.mini-btn{background:none;border:1px solid rgba(255,255,255,.12);color:var(--text-muted);font-size:.62rem;padding:.1rem .4rem;border-radius:4px;cursor:pointer}
+.star-btn{background:none;border:none;color:rgba(255,255,255,.2);font-size:1rem;cursor:pointer;line-height:1;padding:0 .2rem}
+.star-btn.on{color:var(--gold)}
+.nuevo-sel{background:var(--dark-3);color:var(--text);border:1px solid rgba(255,255,255,.12);border-radius:4px;font-size:.62rem;padding:.15rem .2rem}
+.nuevo-sel.auto-on{border-color:rgba(76,175,122,.5);color:var(--green)}
+.ped-items{font-size:.66rem;color:var(--text-muted);line-height:1.5;max-width:340px}
+.cup-in{width:100%;min-width:60px;background:var(--dark-3);color:var(--text);border:1px solid rgba(255,255,255,.1);border-radius:4px;padding:.3rem .4rem;font-size:.7rem}
+.cobro-recordado{display:block;font-size:.56rem;color:var(--text-dim);margin-top:.25rem}
+@media(max-width:900px){.an-grid2{grid-template-columns:1fr}.an-consejo{grid-template-columns:1.6rem 1fr}.an-consejo button{grid-column:2}}
+</style>
+<script>
+// ══════════════════════════════════════════════════════════════════════
+//  v9 · ANALÍTICA, PEDIDOS WEB, PENDIENTES, PROMOCIONES, CUPONES, EXCEL
+//  Los datos privados (pedidos, búsquedas, cupones, analítica de RMS) se
+//  piden al Apps Script con apiPanel; la Config pública se lee con gviz.
+// ══════════════════════════════════════════════════════════════════════
+const escH = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const L0 = n => 'L. ' + Math.round(parseFloat(n) || 0).toLocaleString('en-US');
+const varPct = (a, b) => (b > 0 ? (a - b) / b * 100 : null);
+const signo = p => p == null || !isFinite(p) ? '—' : (p >= 0 ? '+' : '') + p.toFixed(0) + '%';
+const sinTil = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const DIAS_SEM = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+function telWA(t) { const d = String(t || '').replace(/\D/g, ''); return !d ? '' : (d.length === 8 ? '504' + d : d); }
+function hoyISO() { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Tegucigalpa' })); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function diasDesde(f) { const m = String(f || '').match(/^(\d{4}-\d{2}-\d{2})/); return m ? Math.round((new Date(hoyISO()) - new Date(m[1])) / 86400000) : null; }
+function jsonCfg(v, def) { try { const s = String(v || '').trim(); return s ? JSON.parse(s) : def; } catch (e) { return def; } }
+
+// ── Config pública (hoja Config) ─────────────────────────────
+let CFG_HOJA = {};
+async function leerConfigHoja() {
+  const filas = await fetchGViz('Config', true);
+  const cfg = {};
+  filas.forEach(r => { if (r.clave) cfg[String(r.clave).trim()] = r.valor; });
+  CFG_HOJA = cfg;
+  DEST = (jsonCfg(cfg.destacados, []) || []).filter(Boolean);
+  return cfg;
+}
+async function guardarConfig(obj, okMsg) {
+  setStatus('⏳ Guardando...', 'loading');
+  const r = await apiPanel({ type: 'config', config: obj });
+  if (r && r.ok) { Object.assign(CFG_HOJA, obj); setStatus('✅ ' + (okMsg || 'Guardado.'), 'success'); return true; }
+  setStatus('❌ No se pudo guardar: ' + ((r && (r.error || r.msg)) || 'sin respuesta del servidor'), 'error');
+  return false;
+}
+function diasNuevoCfg() { const n = parseInt(CFG_HOJA.diasNuevo, 10); return n > 0 ? n : 7; }
+function esNuevoPanel(p) {
+  const n = String(p.nuevo || '').toUpperCase();
+  if (n === 'SI') return true;
+  if (n === 'NO') return false;
+  const d = diasDesde(p.ingreso_web);
+  return d !== null && d >= 0 && d < diasNuevoCfg();
+}
+// Mensaje si el Apps Script publicado todavía es el viejo
+function avisoAppsScript(r) {
+  const msg = r && (r.error || r.msg) || '';
+  if (/No autorizado|tipo desconocido/i.test(msg) || !r) {
+    return '<div class="an-error"><b>El Apps Script publicado todavía no tiene esta función.</b><br>Hay que pegar el <b>Codigo.gs</b> nuevo en el editor de Apps Script y publicar una versión nueva (Implementar → Gestionar implementaciones → editar → Nueva versión). Mientras tanto la tienda sigue funcionando igual.<br><small>Detalle: ' + escH(msg || 'sin respuesta') + '</small></div>';
+  }
+  return '<div class="an-error">No se pudo cargar: ' + escH(msg) + '</div>';
+}
+
+// ── Excel (SheetJS, se carga solo al exportar) ───────────────
+let _xlsxCargando = null;
+function cargarXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!_xlsxCargando) _xlsxCargando = new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    s.onload = () => ok(window.XLSX);
+    s.onerror = () => { _xlsxCargando = null; mal(new Error('No se pudo cargar el generador de Excel (¿sin internet?)')); };
+    document.head.appendChild(s);
+  });
+  return _xlsxCargando;
+}
+async function exportarExcel(archivo, hojas) {
+  try {
+    setStatus('⏳ Armando el Excel...', 'loading');
+    const X = await cargarXLSX();
+    const wb = X.utils.book_new();
+    hojas.forEach(h => {
+      const filas = h.filas && h.filas.length ? h.filas : [{ 'Sin datos': '' }];
+      const ws = X.utils.json_to_sheet(filas);
+      ws['!cols'] = Object.keys(filas[0]).map(c => ({ wch: Math.min(48, Math.max(c.length, ...filas.slice(0, 300).map(f => String(f[c] == null ? '' : f[c]).length)) + 2) }));
+      X.utils.book_append_sheet(wb, ws, String(h.nombre).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31));
+    });
+    X.writeFile(wb, archivo + '-' + hoyISO() + '.xlsx');
+    setStatus('✅ Excel descargado.', 'success');
+  } catch (e) { setStatus('❌ ' + e.message, 'error'); }
+}
+function exportProductosExcel() {
+  if (!allProducts.length) { setStatus('Primero cargá los productos.', 'error'); return; }
+  exportarExcel('productos-gabys-fashion', [{ nombre: 'Productos', filas: allProducts.map(p => ({
+    Producto: p.nombre, Categoría: p.categoria || '', Subcategoría: p.subcategoria || '', Precio: p.precio || '',
+    Existencia: parseFloat(p.cantidad) || 0, Foto: p.imagen ? 'Sí' : 'No', Visible: String(p.oculto || '').toUpperCase() === 'SI' ? 'No' : 'Sí',
+    Nuevo: esNuevoPanel(p) ? 'Sí' : 'No', 'En la página desde': p.ingreso_web || '', Descripción: p.descripcion || ''
+  })) }]);
+}
+// Reemplazan a las exportaciones CSV de antes
+function exportClientes() {
+  if (!allClientes.length) { setStatus('No hay clientes para exportar.', 'error'); return; }
+  exportarExcel('clientes-gabys-fashion', [{ nombre: 'Clientes', filas: allClientes.map(c => ({
+    Nombre: c.nombre || '', Teléfono: c.telefono || '', Fecha: c.fecha || '', Hora: c.hora || '', Dispositivo: c.dispositivo || '', 'Cómo nos conoció': c.como_conocio || ''
+  })) }]);
+}
+function exportCobros() {
+  if (!allCobros.length) { setStatus('No hay cuentas por cobrar para exportar.', 'error'); return; }
+  exportarExcel('cuentas-por-cobrar-gabys-fashion', [{ nombre: 'Cuentas por cobrar', filas: allCobros.map(c => {
+    const ua = c.abonos[0] || {};
+    return { Nombre: c.nombre, Teléfono: c.telefono, 'Crédito total': c.creditoTotal, 'Saldo pendiente': c.saldo, 'Crédito disponible': c.restante,
+             'Último abono': ua.monto || '', 'Fecha último abono': ua.fecha || '', 'Recordado (este equipo)': recordadoEl(c.telefono) || '' };
+  }) }]);
+}
+
+// ── Recordatorio de saldo por WhatsApp (Cuentas por Cobrar) ──
+const COBRO_DEFECTO = 'Hola {nombre}, le saludamos de Gaby\'s Fashion. Le recordamos amablemente que tiene un saldo pendiente de {saldo}. Cualquier abono lo puede coordinar por este medio. ¡Gracias!';
+function mensajeCobro(c) {
+  const plantilla = (document.getElementById('waMsgCobro')?.value || CFG_HOJA.waMsgCobro || '').trim() || COBRO_DEFECTO;
+  const ua = (c.abonos && c.abonos[0]) || {};
+  return plantilla
+    .replace(/\{nombre\}/gi, c.nombre || '')
+    .replace(/\{primer_nombre\}/gi, String(c.nombre || '').split(/\s+/)[0])
+    .replace(/\{saldo\}/gi, L0(c.saldo))
+    .replace(/\{ultimo_abono\}/gi, ua.monto ? L0(ua.monto) : 'sin abonos')
+    .replace(/\{fecha_ultimo_abono\}/gi, ua.fecha || '—');
+}
+function marcarRecordado(tel) { try { localStorage.setItem('gf_recordado_' + String(tel).replace(/\D/g, ''), hoyISO()); } catch (e) {} }
+function recordadoEl(tel) { try { return localStorage.getItem('gf_recordado_' + String(tel || '').replace(/\D/g, '')) || ''; } catch (e) { return ''; } }
+function textoRecordado(tel) {
+  const f = recordadoEl(tel);
+  if (!f) return '';
+  const d = diasDesde(f);
+  return '<span class="cobro-recordado">recordado ' + (d === 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días') + '</span>';
+}
+
+// ══ PEDIDOS WEB ══════════════════════════════════════════════
+let PEDIDOS = [];
+async function loadPedidos() {
+  document.getElementById('pedBody').innerHTML = '<tr><td colspan="7"><div class="table-loading" style="display:flex"><div class="spinner"></div><div>Cargando pedidos...</div></div></td></tr>';
+  const r = await apiPanel({ type: 'pedidos_listar', max: 3000 });
+  if (!r || !r.ok) { document.getElementById('pedBody').innerHTML = '<tr><td colspan="7">' + avisoAppsScript(r) + '</td></tr>'; return; }
+  PEDIDOS = (r.pedidos || []).map(p => { let items = []; try { items = JSON.parse(p.items || '[]'); } catch (e) {} return Object.assign(p, { itemsArr: items }); });
+  renderPedidos();
+}
+function renderPedidos() {
+  const filtro = document.getElementById('pedFiltro').value;
+  const q = sinTil(document.getElementById('pedBuscar').value);
+  const ult30 = PEDIDOS.filter(p => (diasDesde(p.fecha) ?? 999) <= 30);
+  const vend = ult30.filter(p => p.estado === 'vendido');
+  const pend = PEDIDOS.filter(p => p.estado === 'pendiente');
+  const viejos = pend.filter(p => (diasDesde(p.fecha) ?? 0) > 3).length;
+  const kpi = (l, v, s, t) => `<div class="an-kpi ${t || ''}"><div class="k-l">${l}</div><div class="k-v">${v}</div>${s ? `<div class="k-s">${s}</div>` : ''}</div>`;
+  document.getElementById('pedStats').innerHTML =
+    kpi('Pedidos (30 días)', ult30.length, L0(ult30.reduce((a, p) => a + (+p.total || 0), 0)) + ' en carritos') +
+    kpi('Vendidos (30 días)', vend.length, L0(vend.reduce((a, p) => a + (+p.total || 0), 0)), 'up') +
+    kpi('Cierre', ult30.length ? Math.round(vend.length / ult30.length * 100) + '%' : '—', 'pedidos que terminaron en venta') +
+    kpi('Pendientes', pend.length, viejos ? viejos + ' con más de 3 días' : 'al día', viejos ? 'warn' : '');
+  const lista = PEDIDOS.filter(p => (!filtro || p.estado === filtro) &&
+    (!q || sinTil(p.id + ' ' + p.nombre + ' ' + p.telefono + ' ' + p.itemsArr.map(i => i.nombre).join(' ')).includes(q)));
+  if (!lista.length) { document.getElementById('pedBody').innerHTML = '<tr><td colspan="7"><div class="empty-state">' + (PEDIDOS.length ? 'Nada con ese filtro.' : 'Todavía no hay pedidos desde la página.') + '</div></td></tr>'; return; }
+  document.getElementById('pedBody').innerHTML = lista.slice(0, 500).map(p => {
+    const tel = telWA(p.telefono);
+    const cliente = p.nombre || p.telefono
+      ? escH(p.nombre || '') + (tel ? ` <a class="an-wa" href="https://wa.me/${tel}?text=${encodeURIComponent('Hola ' + (p.nombre || '') + ', le escribimos de Gaby\'s Fashion por su pedido web ' + p.id + '.')}" target="_blank" rel="noopener">WhatsApp</a>` : '')
+      : '<span style="color:var(--text-dim)">sin cuenta</span>';
+    const items = p.itemsArr.map(i => escH(i.nombre) + (i.cantidad > 1 ? ' ×' + i.cantidad : '')).join('<br>');
+    return `<tr>
+      <td><b>${escH(p.id)}</b></td><td style="white-space:nowrap">${escH(String(p.fecha).slice(0, 16))}</td><td>${cliente}</td>
+      <td><div class="ped-items">${items}</div></td>
+      <td class="n" style="text-align:right">${L0(p.total)}${+p.descuento_cupon ? `<br><small style="color:var(--text-dim)">−${L0(p.descuento_cupon)}</small>` : ''}</td>
+      <td>${escH(p.cupon || '')}</td>
+      <td><select class="filter-cat" onchange="pedidoEstado('${escH(p.id)}', this.value)">
+        <option value="pendiente" ${p.estado === 'pendiente' ? 'selected' : ''}>Pendiente</option>
+        <option value="vendido" ${p.estado === 'vendido' ? 'selected' : ''}>Vendido</option>
+        <option value="no_concretado" ${p.estado === 'no_concretado' ? 'selected' : ''}>No concretado</option>
+      </select></td></tr>`;
+  }).join('');
+}
+async function pedidoEstado(id, estado) {
+  const r = await apiPanel({ type: 'pedido_estado', id, estado });
+  if (r && r.ok) { const p = PEDIDOS.find(x => x.id === id); if (p) p.estado = estado; setStatus('✅ Pedido ' + id + ' marcado.', 'success'); renderPedidos(); }
+  else setStatus('❌ ' + ((r && r.error) || 'No se pudo cambiar el estado'), 'error');
+}
+function exportPedidos() {
+  exportarExcel('pedidos-web-gabys-fashion', [{ nombre: 'Pedidos web', filas: PEDIDOS.map(p => ({
+    Pedido: p.id, Fecha: p.fecha, Cliente: p.nombre, Teléfono: p.telefono, Productos: p.itemsArr.map(i => i.nombre + (i.cantidad > 1 ? ' x' + i.cantidad : '')).join(' | '),
+    Unidades: +p.unidades || 0, Subtotal: +p.subtotal || 0, 'Desc. cupón': +p.descuento_cupon || 0, Total: +p.total || 0, Cupón: p.cupon, Estado: p.estado, Nota: p.nota
+  })) }]);
+}
+
+// ══ PENDIENTES: sin foto y recién llegados ═══════════════════
+function nuevoSelect(idx, p) {
+  const v = String(p.nuevo || '').toUpperCase();
+  const auto = v !== 'SI' && v !== 'NO' && esNuevoPanel(p);
+  return `<select class="nuevo-sel ${auto ? 'auto-on' : ''}" title="Auto = lo pone solo los primeros ${diasNuevoCfg()} días en la página" onchange="upd(${idx},'nuevo',this.value);markMod(${idx},this)">
+    <option value="" ${v !== 'SI' && v !== 'NO' ? 'selected' : ''}>Auto${auto ? ' ✓' : ''}</option>
+    <option value="SI" ${v === 'SI' ? 'selected' : ''}>Sí</option>
+    <option value="NO" ${v === 'NO' ? 'selected' : ''}>No</option></select>`;
+}
+async function renderPendientes() {
+  const body = document.getElementById('penBody');
+  const filtro = document.getElementById('penFiltro').value;
+  const ayuda = document.getElementById('penAyuda');
+  if (!allProducts.length) { body.innerHTML = '<tr><td colspan="7"><div class="empty-state">Cargando productos...</div></td></tr>'; return; }
+  if (!Object.keys(CFG_HOJA).length) { try { await leerConfigHoja(); } catch (e) {} }
+  const visibles = allProducts.filter(p => String(p.oculto || '').toUpperCase() !== 'SI');
+  let lista = [];
+  if (filtro === 'sinfoto') {
+    lista = visibles.filter(p => !p.imagen).sort((a, b) => String(b.ingreso_web || '').localeCompare(String(a.ingreso_web || '')));
+    ayuda.textContent = lista.length + ' productos se ven en la tienda sin foto. Tocá el cuadro de la foto para subirla y después "Guardar cambios".';
+  } else if (filtro === 'nuevos') {
+    lista = visibles.filter(p => (diasDesde(p.ingreso_web) ?? 999) <= 30 || String(p.nuevo || '').toUpperCase() === 'SI')
+      .sort((a, b) => String(b.ingreso_web || '').localeCompare(String(a.ingreso_web || '')));
+    ayuda.textContent = 'Lo que entró a la página en los últimos 30 días. Los primeros ' + diasNuevoCfg() + ' días salen solos como "Nuevo" (se cambia en Promociones). Con "Sí" / "No" se fuerza.';
+  } else {
+    if (!ANALITICA) { body.innerHTML = '<tr><td colspan="7"><div class="empty-state">Cargando ventas de RMS...</div></td></tr>'; await loadAnalitica(false, true); }
+    const top = (ANALITICA && ANALITICA.rms && ANALITICA.rms.top90) || [];
+    const porNombre = {}; visibles.forEach(p => { porNombre[sinTil(p.nombre)] = p; });
+    lista = top.map(t => porNombre[sinTil(t.n)]).filter(p => p && !p.imagen);
+    ayuda.textContent = 'De los 60 productos que más se vendieron en la tienda en 90 días, estos se ven en la página sin foto: son los primeros que conviene fotografiar.';
+  }
+  if (!lista.length) { body.innerHTML = '<tr><td colspan="7"><div class="empty-state">Nada pendiente aquí. 🎉</div></td></tr>'; return; }
+  body.innerHTML = lista.slice(0, 400).map(p => {
+    const idx = allProducts.indexOf(p);
+    const d = diasDesde(p.ingreso_web);
+    return `<tr id="row-${idx}">
+      <td><div class="prod-thumb" onclick="openModal(${idx})">${p.imagen ? `<img src="${esc(p.imagen)}">` : '<span>📷</span>'}<div class="thumb-overlay">✏️</div></div></td>
+      <td>${escH(p.nombre)}</td><td>${escH(p.categoria || '')}</td><td>${escH(p.precio || '')}</td><td>${escH(p.cantidad || '')}</td>
+      <td>${p.ingreso_web ? escH(p.ingreso_web) + (d !== null ? ` <span class="an-tag ${d < diasNuevoCfg() ? 'verde' : ''}">${d === 0 ? 'hoy' : 'hace ' + d + ' d'}</span>` : '') : '<span style="color:var(--text-dim)">—</span>'}</td>
+      <td style="text-align:center">${nuevoSelect(idx, p)}</td></tr>`;
+  }).join('');
+}
+
+// ══ PROMOCIONES ═════════════════════════════════════════════
+let DEST = [];          // nombres destacados, en orden
+let DESC_CATS = {};     // categoría -> %
+let CATS_OCULT = [];    // categorías ocultas
+function categoriasPanel() {
+  const set = new Set(allProducts.map(p => p.categoria).filter(Boolean));
+  Object.keys(DESC_CATS).forEach(c => set.add(c));
+  CATS_OCULT.forEach(c => set.add(c));
+  return [...set].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+}
+async function loadPromos() {
+  let cfg = {};
+  try { cfg = await leerConfigHoja(); } catch (e) { setStatus('❌ No se pudo leer Config: ' + e.message, 'error'); }
+  const v = id => document.getElementById(id);
+  v('promoWebActiva').checked = !/^(false|no)$/i.test(String(cfg.promoWebActiva || ''));
+  v('promoWebPct').value = parseFloat(cfg.promoWebPct) > 0 ? parseFloat(cfg.promoWebPct) : 20;
+  v('promoWebDesde').value = String(cfg.promoWebDesde || '').slice(0, 10);
+  v('promoWebHasta').value = String(cfg.promoWebHasta || '').slice(0, 10);
+  v('promoFranja').value = cfg.promoFranja || '';
+  v('promoCondiciones').value = cfg.promoCondiciones || '';
+  v('diasNuevo').value = diasNuevoCfg();
+  DESC_CATS = jsonCfg(cfg.descCategorias, {}) || {};
+  CATS_OCULT = jsonCfg(cfg.categoriasOcultas, []) || [];
+  renderDescCats(); renderCatsOcultas(); renderDest(); avisoCosto();
+  if (!ANALITICA) loadAnalitica(false, true).then(avisoCosto);
+}
+function renderDescCats() {
+  const cont = document.getElementById('descCatLista');
+  const cats = categoriasPanel();
+  if (!cats.length) { cont.innerHTML = '<div class="an-nota">Cargá los productos primero.</div>'; return; }
+  cont.innerHTML = cats.map(c => {
+    const n = allProducts.filter(p => p.categoria === c).length;
+    return `<div class="desc-cat-fila"><span>${escH(c)}</span><small>${n} prod.</small>
+      <input class="setting-input" type="number" min="0" max="70" step="1" placeholder="0" value="${DESC_CATS[c] || ''}"
+        oninput="const x=parseFloat(this.value);if(x>0)DESC_CATS['${escH(c).replace(/'/g, "\\'")}']=Math.min(70,x);else delete DESC_CATS['${escH(c).replace(/'/g, "\\'")}'];avisoCosto()"></div>`;
+  }).join('');
+}
+function renderCatsOcultas() {
+  document.getElementById('catOcultasLista').innerHTML = categoriasPanel().map((c, i) =>
+    `<label><input type="checkbox" data-cat="${escH(c)}" ${CATS_OCULT.includes(c) ? 'checked' : ''} onchange="CATS_OCULT=[...document.querySelectorAll('#catOcultasLista input:checked')].map(x=>x.dataset.cat)"> ${escH(c)}</label>`).join('');
+}
+function renderDest() {
+  const ol = document.getElementById('destLista');
+  if (!DEST.length) { ol.innerHTML = '<li style="list-style:none;margin-left:-1.2rem;color:var(--text-dim)">Sin destacados.</li>'; return; }
+  const visibles = new Set(allProducts.map(p => sinTil(p.nombre)));
+  ol.innerHTML = DEST.map((n, i) => `<li>${escH(n)}${visibles.size && !visibles.has(sinTil(n)) ? ' <span class="an-tag rojo">agotado</span>' : ''}
+    <span><button onclick="destMover(${i},-1)" title="Subir">↑</button><button onclick="destMover(${i},1)" title="Bajar">↓</button><button onclick="DEST.splice(${i},1);renderDest()" title="Quitar">✕</button></span></li>`).join('');
+}
+function destMover(i, d) { const j = i + d; if (j < 0 || j >= DEST.length) return; [DEST[i], DEST[j]] = [DEST[j], DEST[i]]; renderDest(); }
+function destSugerir(q) {
+  const box = document.getElementById('destSugerencias');
+  const t = sinTil(q);
+  if (t.length < 2) { box.style.display = 'none'; return; }
+  const ws = t.split(/\s+/);
+  const res = allProducts.filter(p => ws.every(w => sinTil(p.nombre).includes(w)) && !DEST.includes(p.nombre)).slice(0, 10);
+  box.innerHTML = res.map(p => `<div onclick="destAgregar('${escH(p.nombre).replace(/'/g, "\\'")}')">${escH(p.nombre)} <span class="an-nota">${escH(p.precio || '')}</span></div>`).join('') || '<div class="an-nota">Sin resultados</div>';
+  box.style.display = 'block';
+}
+function destAgregar(nombre) {
+  const p = allProducts.find(x => escH(x.nombre) === nombre || x.nombre === nombre);
+  if (p && !DEST.includes(p.nombre)) DEST.push(p.nombre);
+  document.getElementById('destBuscar').value = '';
+  document.getElementById('destSugerencias').style.display = 'none';
+  renderDest();
+}
+// ★ en la tabla de Productos: se guarda al toque
+async function toggleDestacado(idx) {
+  const p = allProducts[idx];
+  if (!p) return;
+  if (!Object.keys(CFG_HOJA).length) { try { await leerConfigHoja(); } catch (e) {} }
+  const i = DEST.indexOf(p.nombre);
+  if (i >= 0) DEST.splice(i, 1); else DEST.push(p.nombre);
+  const btn = document.getElementById('star-' + idx);
+  if (btn) btn.classList.toggle('on', i < 0);
+  guardarConfig({ destacados: JSON.stringify(DEST) }, i >= 0 ? 'Quitado de destacados.' : 'Agregado a destacados (sale primero en la tienda).');
+}
+function avisoCosto() {
+  const el = document.getElementById('promoAvisoCosto');
+  if (!el) return;
+  const costos = ANALITICA && ANALITICA.rms && ANALITICA.rms.costos;
+  if (!costos) { el.textContent = ''; return; }
+  const activa = document.getElementById('promoWebActiva').checked;
+  const pctWeb = activa ? (parseFloat(document.getElementById('promoWebPct').value) || 0) : 0;
+  const malos = costos.filter(c => {
+    const pct = Math.max(pctWeb, DESC_CATS[c.c] || DESC_CATS[Object.keys(DESC_CATS).find(k => sinTil(k) === sinTil(c.c))] || 0);
+    return pct > 0 && c.p * (1 - pct / 100) / 1.15 < c.co;
+  });
+  el.innerHTML = malos.length
+    ? `⚠ Con estos descuentos, <b>${malos.length}</b> producto(s) se venderían por debajo del costo (precio sin ISV): ${malos.slice(0, 6).map(m => escH(m.n)).join(', ')}${malos.length > 6 ? '…' : ''}.`
+    : '';
+}
+async function guardarPromos() {
+  const v = id => document.getElementById(id);
+  const pct = parseFloat(v('promoWebPct').value);
+  if (!(pct > 0 && pct <= 70)) { setStatus('El descuento web tiene que ser entre 1% y 70%.', 'error'); return; }
+  const desde = v('promoWebDesde').value, hasta = v('promoWebHasta').value;
+  if (desde && hasta && desde > hasta) { setStatus('La fecha "desde" es después de "hasta".', 'error'); return; }
+  const dn = parseInt(v('diasNuevo').value, 10);
+  await guardarConfig({
+    promoWebActiva: v('promoWebActiva').checked, promoWebPct: pct, promoWebDesde: desde, promoWebHasta: hasta,
+    promoFranja: v('promoFranja').value.trim(), promoCondiciones: v('promoCondiciones').value.trim(),
+    diasNuevo: dn > 0 && dn <= 60 ? dn : 7,
+    descCategorias: JSON.stringify(DESC_CATS), categoriasOcultas: JSON.stringify(CATS_OCULT), destacados: JSON.stringify(DEST)
+  }, 'Promociones guardadas. La tienda las toma al recargar.');
+}
+
+// ══ CUPONES ═════════════════════════════════════════════════
+let CUPONES = [];
+async function loadCupones() {
+  const body = document.getElementById('cupBody');
+  body.innerHTML = '<tr><td colspan="11"><div class="table-loading" style="display:flex"><div class="spinner"></div><div>Cargando cupones...</div></div></td></tr>';
+  const r = await apiPanel({ type: 'cupones_listar' });
+  if (!r || !r.ok) { body.innerHTML = '<tr><td colspan="11">' + avisoAppsScript(r) + '</td></tr>'; return; }
+  CUPONES = r.cupones || [];
+  renderCupones();
+}
+function renderCupones() {
+  const body = document.getElementById('cupBody');
+  if (!CUPONES.length) { body.innerHTML = '<tr><td colspan="11"><div class="empty-state">Sin cupones. Creá uno con "+ Nuevo cupón".</div></td></tr>'; return; }
+  const inp = (i, f, type, extra) => `<input class="cup-in" type="${type || 'text'}" value="${escH(CUPONES[i][f] == null ? '' : CUPONES[i][f])}" ${extra || ''} oninput="CUPONES[${i}]['${f}']=this.value">`;
+  body.innerHTML = CUPONES.map((c, i) => {
+    const vencido = c.hasta && c.hasta < hoyISO();
+    const agotado = +c.usos_max && +c.usos >= +c.usos_max;
+    return `<tr>
+      <td>${inp(i, 'codigo', 'text', 'style="text-transform:uppercase;min-width:110px" maxlength="30"')}</td>
+      <td><select class="cup-in" onchange="CUPONES[${i}].tipo=this.value"><option value="pct" ${c.tipo !== 'monto' ? 'selected' : ''}>%</option><option value="monto" ${c.tipo === 'monto' ? 'selected' : ''}>L.</option></select></td>
+      <td>${inp(i, 'valor', 'number', 'min="0" step="1"')}</td><td>${inp(i, 'minimo', 'number', 'min="0" step="50"')}</td>
+      <td>${inp(i, 'desde', 'date')}</td><td>${inp(i, 'hasta', 'date')}</td>
+      <td>${inp(i, 'usos_max', 'number', 'min="0" step="1" title="0 = sin límite"')}</td>
+      <td class="n">${+c.usos || 0}${vencido ? '<span class="an-tag rojo">vencido</span>' : agotado ? '<span class="an-tag rojo">agotado</span>' : ''}</td>
+      <td><select class="cup-in" onchange="CUPONES[${i}].activo=this.value"><option value="si" ${c.activo !== 'no' ? 'selected' : ''}>Sí</option><option value="no" ${c.activo === 'no' ? 'selected' : ''}>No</option></select></td>
+      <td>${inp(i, 'nota', 'text', 'placeholder="Ej: comunidad WhatsApp"')}</td>
+      <td><button class="del-btn" onclick="CUPONES.splice(${i},1);renderCupones()" title="Borrar">✕</button></td></tr>`;
+  }).join('');
+}
+function cuponNuevo() {
+  CUPONES.unshift({ codigo: '', tipo: 'pct', valor: 10, minimo: 0, desde: hoyISO(), hasta: '', usos_max: 0, usos: 0, activo: 'si', nota: '' });
+  renderCupones();
+  document.querySelector('#cupBody input')?.focus();
+}
+async function guardarCupones() {
+  const vistos = new Set();
+  for (const c of CUPONES) {
+    c.codigo = String(c.codigo || '').toUpperCase().replace(/\s+/g, '');
+    if (!c.codigo) { setStatus('Hay un cupón sin código.', 'error'); return; }
+    if (vistos.has(c.codigo)) { setStatus('El código ' + c.codigo + ' está repetido.', 'error'); return; }
+    vistos.add(c.codigo);
+    if (!(parseFloat(c.valor) > 0)) { setStatus('El cupón ' + c.codigo + ' no tiene valor.', 'error'); return; }
+    if (c.tipo !== 'monto' && parseFloat(c.valor) > 90) { setStatus('El cupón ' + c.codigo + ' pasa del 90%.', 'error'); return; }
+  }
+  setStatus('⏳ Guardando cupones...', 'loading');
+  const r = await apiPanel({ type: 'cupones_guardar', cupones: CUPONES });
+  if (r && r.ok) {
+    setStatus('✅ ' + r.msg + '.', 'success');
+    // La tienda muestra el campo de cupón solo si hay alguno activo
+    const hay = CUPONES.some(c => c.activo !== 'no' && (!c.hasta || c.hasta >= hoyISO()));
+    if (String(CFG_HOJA.cuponesActivos) !== String(hay)) await guardarConfig({ cuponesActivos: hay }, r.msg + '. ' + (hay ? 'El campo de cupón ya aparece en el carrito.' : 'Sin cupones activos: el campo no se muestra en la tienda.'));
+    loadCupones();
+  }
+  else setStatus('❌ ' + ((r && (r.error || r.msg)) || 'No se pudo guardar'), 'error');
+}
+
+// ══ ANALÍTICA ═══════════════════════════════════════════════
+let ANALITICA = null;
+async function loadAnalitica(forzar, silencioso) {
+  if (ANALITICA && !forzar) { if (!silencioso) renderAnalitica(); return; }
+  const cuerpo = document.getElementById('anCuerpo');
+  if (!silencioso) cuerpo.innerHTML = '<div class="table-loading" style="display:flex"><div class="spinner"></div><div>Cargando analítica...</div></div>';
+  const dias = parseInt(document.getElementById('anDias').value, 10) || 30;
+  const r = await apiPanel({ type: 'panel_analitica', dias });
+  if (!r || !r.ok) { if (!silencioso) cuerpo.innerHTML = avisoAppsScript(r); return; }
+  ANALITICA = r;
+  if (!Object.keys(CFG_HOJA).length) { try { await leerConfigHoja(); } catch (e) {} }
+  if (!silencioso) renderAnalitica();
+}
+
+function anSec(titulo, sub, html, id) {
+  return `<section class="an-sec"${id ? ` id="${id}"` : ''}><div class="an-sec-h"><h3>${titulo}</h3>${sub ? `<p>${sub}</p>` : ''}</div>${html}</section>`;
+}
+function anKpi(l, v, s, tono) { return `<div class="an-kpi ${tono || ''}"><div class="k-l">${l}</div><div class="k-v">${v}</div>${s ? `<div class="k-s">${s}</div>` : ''}</div>`; }
+function anTabla(cols, filas, vacio) {
+  if (!filas.length) return `<div class="an-nota">${vacio || 'Sin datos.'}</div>`;
+  return `<div class="an-scroll"><table class="an-tabla"><thead><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''}">${c.t}</th>`).join('')}</tr></thead><tbody>${
+    filas.map(f => `<tr>${cols.map(c => `<td class="${c.n ? 'n' : ''}">${c.f(f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function anBarras(items, fmt) {
+  const max = Math.max(1, ...items.map(i => i.v));
+  return items.map(i => `<div class="an-barra"><span title="${escH(i.l)}">${escH(i.l)}</span><span class="b"><i style="width:${Math.max(2, i.v / max * 100)}%"></i></span><span>${fmt ? fmt(i.v) : i.v}${i.x ? ' ' + i.x : ''}</span></div>`).join('');
+}
+function waLink(tel, texto, etiqueta) {
+  const t = telWA(tel);
+  return t ? `<a class="an-wa" href="https://wa.me/${t}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener" onclick="marcarRecordado('${t}')">${etiqueta || 'WhatsApp'}</a>` : '';
+}
+
+function renderSyncEstado(s) {
+  const el = document.getElementById('anSync');
+  if (!s || !s.fecha) { el.innerHTML = '<div class="an-sync-card warn">Todavía no hay estado del sync: aparece después de la próxima sincronización con RMS.</div>'; return; }
+  const horas = Math.max(0, (Date.now() - new Date(s.fecha.replace(' ', 'T')).getTime()) / 3600000);
+  const alerta = parseFloat(CFG_HOJA.alertaSyncHoras) || 26;
+  const mal = s.resultado !== 'correcta';
+  const tono = mal || horas > alerta * 2 ? 'bad' : horas > alerta ? 'warn' : '';
+  const hace = horas < 1 ? 'hace ' + Math.round(horas * 60) + ' min' : horas < 48 ? 'hace ' + Math.round(horas) + ' h' : 'hace ' + Math.round(horas / 24) + ' días';
+  el.innerHTML = `<div class="an-sync-card ${tono}">
+    <span>Último sync con RMS: <b>${escH(s.fecha)}</b> (${hace})</span>
+    <span>Resultado: <b>${escH(s.resultado)}</b></span>
+    <span>Productos: <b>${escH(s.productos || '—')}</b></span>
+    <span>Duración: <b>${escH(s.duracion_seg || '—')} s</b></span>
+    <span>Errores: <b>${escH(s.errores || '0')}</b></span>
+    ${tono ? `<span style="width:100%;color:${tono === 'bad' ? '#ff8f8a' : 'var(--gold)'}">${mal ? '⚠ El último sync falló: ' + escH(s.ultimo_error || 'ver registro') : '⚠ Pasaron más de ' + alerta + ' horas sin sincronizar: revisá que la PC de la tienda esté encendida y con internet.'}</span>` : ''}
+    <details><summary style="cursor:pointer;font-size:.66rem;color:var(--text-muted)">Ver registro de la última corrida</summary><pre>${escH(s.log || '')}</pre></details>
+  </div>`;
+}
+
+// Consejos: reglas sencillas sobre los números de RMS y de la página.
+function generarConsejos(A) {
+  const R = A.rms || {}, W = A.web || {}, out = [];
+  const add = (nivel, icono, titulo, texto, accion) => out.push({ nivel, icono, titulo, texto, accion });
+  const visibles = new Map(allProducts.map(p => [sinTil(p.nombre), p]));
+
+  // Ventas
+  const t = R.tickets;
+  if (t && t.v30a > 0) {
+    const v = varPct(t.v30, t.v30a), vy = varPct(t.v30, t.v30y);
+    if (v <= -15) add('alta', '📉', `Ventas ${signo(v)} contra los 30 días anteriores`, `Últimos 30 días: ${L0(t.v30)} vs ${L0(t.v30a)}.${vy != null ? ' Contra el mismo mes del año pasado: ' + signo(vy) + '.' : ''} Buen momento para una promoción, avisar novedades a la comunidad o reactivar clientas (ver abajo).`);
+    else if (v >= 15) add('bien', '📈', `Ventas ${signo(v)} contra los 30 días anteriores`, `Últimos 30 días: ${L0(t.v30)}.${vy != null ? ' Contra el año pasado: ' + signo(vy) + '.' : ''} Revisá en "Reponer" que no se agote lo que más sale.`);
+  }
+  // Capital dormido
+  if (R.muertosTot && R.muertosTot.k > 0 && R.inventario && R.inventario.costo > 0) {
+    const pct = R.muertosTot.v / R.inventario.costo * 100;
+    add(pct > 25 ? 'alta' : 'media', '🧊', `${L0(R.muertosTot.v)} parados en ${R.muertosTot.k} productos sin ventas en un año`,
+      `Es el ${pct.toFixed(0)}% de lo que tenés invertido en inventario (a costo). Liquidarlos libera plata para traer lo que sí se vende: marcá descuento en Productos o armá una categoría en oferta.`,
+      { t: 'Ver lista', f: "document.getElementById('anMuertos').scrollIntoView({behavior:'smooth'})" });
+  }
+  // Reponer
+  if (R.reponer && R.reponer.length) add('alta', '📦', `${R.reponer.length} productos que se venden bien se están agotando`,
+    'Pedí más de: ' + R.reponer.slice(0, 5).map(r => `${escH(r.n)} (${r.s} en tienda, ${r.u90} vendidos en 90 días)`).join('; ') + '.',
+    { t: 'Ver lista', f: "document.getElementById('anReponer').scrollIntoView({behavior:'smooth'})" });
+  // Más vendidos sin foto
+  const topSinFoto = (R.top90 || []).map(x => visibles.get(sinTil(x.n))).filter(p => p && !p.imagen);
+  if (topSinFoto.length) add('media', '📷', `${topSinFoto.length} de lo más vendido se ve en la página sin foto`,
+    'Una foto vende más que el nombre solo. Empezá por: ' + topSinFoto.slice(0, 5).map(p => escH(p.nombre)).join(', ') + '.',
+    { t: 'Subir fotos', f: "goTo('pendientes');document.getElementById('penFiltro').value='vendidos';renderPendientes()" });
+  // Búsquedas sin resultado
+  const sinRes = (W.sinResultado || []).filter(b => b.sinResultado >= 2);
+  if (sinRes.length) add('media', '🔎', `Clientes buscaron cosas que la página no encontró`,
+    sinRes.slice(0, 6).map(b => `"${escH(b.termino)}" (${b.sinResultado} ${b.sinResultado === 1 ? 'vez' : 'veces'})`).join(', ') + '. Si lo tenés, agregá esa palabra en la descripción del producto; si no, es una pista de qué traer.');
+  // Carrito sin cerrar
+  if (W.sesionesCarrito > 0 && W.pedidos >= 0) {
+    const sinPedido = W.sesionesCarrito - W.pedidos;
+    if (W.sesionesCarrito >= 5 && sinPedido / W.sesionesCarrito > 0.6) add('media', '🛒', `${sinPedido} visitas agregaron al carrito y no mandaron el pedido`,
+      `De ${W.sesionesCarrito} visitas con carrito, ${W.pedidos} enviaron el pedido por WhatsApp. Un cupón para la primera compra o recordar el descuento web en redes ayuda a cerrar.`);
+  }
+  // Pedidos web pendientes
+  const pend = (PEDIDOS || []).filter(p => p.estado === 'pendiente' && (diasDesde(p.fecha) ?? 0) > 3).length;
+  if (pend) add('media', '⏳', `${pend} pedidos web llevan más de 3 días sin marcar`, 'Marcalos como vendido o no concretado para que el porcentaje de cierre sea real.', { t: 'Ir a pedidos', f: "goTo('pedidos')" });
+  // Mejor día y hora
+  if (R.diaHora && R.diaHora.length) {
+    const porDia = Array(7).fill(0); R.diaHora.forEach(x => { porDia[x.d] += x.v; });
+    const mejor = porDia.indexOf(Math.max(...porDia)), peor = porDia.indexOf(Math.min(...porDia.filter(v => v > 0)));
+    const porHora = {}; R.diaHora.forEach(x => { porHora[x.h] = (porHora[x.h] || 0) + x.v; });
+    const hMejor = +Object.keys(porHora).sort((a, b) => porHora[b] - porHora[a])[0];
+    add('info', '🕒', `Tu mejor día es el ${DIAS_SEM[mejor].toLowerCase()}, sobre todo de ${hMejor}:00 a ${hMejor + 1}:00`,
+      `Publicá novedades en redes y en la comunidad el día anterior o esa misma mañana. El día más flojo es el ${DIAS_SEM[peor].toLowerCase()}: ahí rinde una promo corta.`);
+  }
+  // Crédito vs cobro
+  if (R.pago && R.pago.length >= 3 && R.abonos) {
+    const ult = R.pago.slice(-4, -1);   // últimos 3 meses completos
+    const cred = ult.reduce((a, x) => a + x.cr, 0), cont = ult.reduce((a, x) => a + x.co, 0);
+    const meses = new Set(ult.map(x => x.m));
+    const cobr = R.abonos.filter(x => meses.has(x.m)).reduce((a, x) => a + x.v, 0);
+    if (cred > 0) {
+      const share = cred / (cred + cont) * 100, ratio = cobr / cred * 100;
+      add(ratio < 80 ? 'alta' : 'info', '💳', `${share.toFixed(0)}% de lo vendido en 3 meses fue al crédito; se cobró el ${ratio.toFixed(0)}% de eso`,
+        ratio < 80 ? `Vendiste ${L0(cred)} al crédito y entraron ${L0(cobr)} en abonos: la cartera crece más rápido de lo que se cobra. Conviene pedir prima o acortar plazos en ventas grandes.`
+                   : `Vendiste ${L0(cred)} al crédito y se cobraron ${L0(cobr)} en abonos: el ritmo de cobro va bien.`);
+    }
+  }
+  // Cartera vieja
+  if (R.cartera && R.cartera.saldo > 0) {
+    const pct90 = R.cartera.d90 / R.cartera.saldo * 100;
+    if (pct90 > 20) add('alta', '📒', `${L0(R.cartera.d90)} de la cartera tiene más de 90 días`,
+      `Es el ${pct90.toFixed(0)}% de lo que te deben (${L0(R.cartera.saldo)}). Priorizá a: ` + (R.sinAbonar || []).slice(0, 4).map(c => `${escH(c.n)} (${L0(c.s)})`).join(', ') + '.',
+      { t: 'Ver lista', f: "document.getElementById('anCartera').scrollIntoView({behavior:'smooth'})" });
+  }
+  // Reactivar
+  if (R.reactivar && R.reactivar.length) add('media', '💌', `${R.reactivar.length} clientas frecuentes no compran hace más de 4 meses`,
+    'Ya te compraron 3 veces o más y no tienen saldo pendiente. Un mensaje con las novedades o un cupón las trae de vuelta.',
+    { t: 'Ver lista', f: "document.getElementById('anReactivar').scrollIntoView({behavior:'smooth'})" });
+  // Categorías que suben / bajan
+  const cats = (R.categorias || []).filter(c => c.va > 2000);
+  if (cats.length) {
+    const ordenadas = cats.map(c => ({ ...c, d: varPct(c.v, c.va) })).sort((a, b) => b.d - a.d);
+    const sube = ordenadas[0], baja = ordenadas[ordenadas.length - 1];
+    if (sube && sube.d > 20) add('bien', '⬆', `${escH(sube.n)} creció ${signo(sube.d)} en 90 días`, 'Dale más espacio: destacala en la página, traé más variedad y publicala en redes.');
+    if (baja && baja.d < -25) add('media', '⬇', `${escH(baja.n)} bajó ${signo(baja.d)} en 90 días`, 'Revisá si falta variedad o tallas, o si el precio quedó alto. Un descuento por categoría puede moverla.');
+  }
+  // Margen
+  if (R.margenBajoTot > 0) add('media', '💲', `${R.margenBajoTot} productos con margen menor a 25%`, 'Revisá el precio o el costo de: ' + (R.margenBajo || []).slice(0, 4).map(m => `${escH(m.n)} (${m.m}%)`).join(', ') + '.');
+  // Descuento web bajo costo
+  const pctWeb = /^(false|no)$/i.test(String(CFG_HOJA.promoWebActiva || '')) ? 0 : (parseFloat(CFG_HOJA.promoWebPct) || 20);
+  const descCats = jsonCfg(CFG_HOJA.descCategorias, {}) || {};
+  const bajoCosto = (R.costos || []).filter(c => { const p = Math.max(pctWeb, descCats[c.c] || 0); return p > 0 && c.p * (1 - p / 100) / 1.15 < c.co; });
+  if (bajoCosto.length) add('alta', '⚠', `${bajoCosto.length} productos se venden bajo costo con el descuento web`, bajoCosto.slice(0, 5).map(c => escH(c.n)).join(', ') + '. Ocultalos o forzá su precio en RMS.');
+  // Canasta
+  if (R.canasta && R.canasta.length) add('info', '🎁', 'Se compran juntos seguido', R.canasta.slice(0, 3).map(c => `${escH(c.a)} + ${escH(c.b)} (${c.k} veces)`).join('; ') + '. Armá combos o ponelos juntos en la tienda y en las fotos.');
+  // Precios
+  const rev = (A.revision || []).filter(x => x.tipo === 'precio');
+  if (rev.length) add('media', '🏷', `${rev.length} precios de la página no coinciden con RMS`, 'Detalle en "Revisión de precios" abajo.', { t: 'Ver', f: "document.getElementById('anRevision').scrollIntoView({behavior:'smooth'})" });
+  // Fotos en general
+  const sinFoto = allProducts.filter(p => !p.imagen && String(p.oculto || '').toUpperCase() !== 'SI').length;
+  if (sinFoto > 20) add('info', '🖼', `${sinFoto} productos visibles sin foto`, 'Fotos Rápidas sirve para subirlas en tanda desde el celular.', { t: 'Ver', f: "goTo('pendientes')" });
+
+  const orden = { alta: 0, media: 1, bien: 2, info: 3 };
+  return out.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
+}
+
+function heatDiaHora(dh) {
+  const horas = [...new Set(dh.map(x => x.h))].filter(h => h >= 7 && h <= 21).sort((a, b) => a - b);
+  const max = Math.max(1, ...dh.map(x => x.v));
+  const val = (d, h) => (dh.find(x => x.d === d && x.h === h) || {}).v || 0;
+  return `<table class="an-heat"><tr><th></th>${horas.map(h => `<th>${h}</th>`).join('')}</tr>${DIAS_SEM.map((nd, d) =>
+    `<tr><th style="text-align:right;padding-right:.4rem">${nd.slice(0, 3)}</th>${horas.map(h => { const v = val(d, h); const a = v / max;
+      return `<td title="${nd} ${h}:00 · ${L0(v)}" style="background:rgba(201,168,76,${(0.06 + a * 0.85).toFixed(2)})">${a > 0.55 ? '●' : ''}</td>`; }).join('')}</tr>`).join('')}</table>`;
+}
+
+function renderAnalitica() {
+  const A = ANALITICA, R = A.rms || null, W = A.web || {};
+  document.getElementById('anGenerado').textContent = R ? 'RMS calculado: ' + (R.generado || '') : '';
+  renderSyncEstado(A.sync);
+  if (!R) {
+    document.getElementById('anCuerpo').innerHTML = '<div class="an-error">Todavía no hay analítica de RMS: se calcula en la próxima sincronización de la PC de la tienda.' + (A.rmsError ? '<br><small>' + escH(A.rmsError) + '</small>' : '') + '</div>';
+    return;
+  }
+  const consejos = generarConsejos(A);
+  let h = '';
+
+  // Consejos
+  h += anSec('Consejos', 'calculados con las ventas de RMS y lo que pasa en la página', consejos.length
+    ? `<div class="an-consejos">${consejos.map(c => `<div class="an-consejo ${c.nivel}"><div class="c-i">${c.icono}</div><div><div class="c-t">${c.titulo}</div><div class="c-x">${c.texto}</div></div>${c.accion ? `<button class="action-btn" onclick="${c.accion.f}">${c.accion.t}</button>` : ''}</div>`).join('')}</div>`
+    : '<div class="an-nota">Todo en orden por ahora.</div>');
+
+  // KPIs
+  const t = R.tickets || {};
+  const v30 = varPct(t.v30, t.v30a), vy = varPct(t.v30, t.v30y);
+  const tk = t.t30 ? t.v30 / t.t30 : 0, tka = t.t30a ? t.v30a / t.t30a : 0;
+  const ultPago = (R.pago || []).slice(-2, -1)[0];
+  const credPct = ultPago && (ultPago.cr + ultPago.co) > 0 ? ultPago.cr / (ultPago.cr + ultPago.co) * 100 : null;
+  h += `<div class="an-kpis">
+    ${anKpi('Ventas 30 días', L0(t.v30), `<span class="${v30 >= 0 ? 't-up' : 't-down'}">${signo(v30)}</span> vs 30 días antes · ${signo(vy)} vs año pasado`, v30 >= 0 ? 'up' : 'down')}
+    ${anKpi('Ticket promedio', L0(tk), `${t.t30 || 0} ventas · antes ${L0(tka)}`)}
+    ${anKpi('Al crédito (mes pasado)', credPct == null ? '—' : credPct.toFixed(0) + '%', ultPago ? `${L0(ultPago.cr)} crédito · ${L0(ultPago.co)} contado` : '')}
+    ${anKpi('Inventario (a costo)', L0(R.inventario.costo), `${R.inventario.unidades} unidades · a precio ${L0(R.inventario.precio)}`)}
+    ${anKpi('Capital parado', L0(R.muertosTot.v), `${R.muertosTot.k} productos sin ventas en 1 año`, R.muertosTot.v > R.inventario.costo * 0.25 ? 'warn' : '')}
+    ${anKpi('Te deben', L0(R.cartera.saldo), `${R.cartera.clientes} clientes · ${L0(R.cartera.d90)} con +90 días`, R.cartera.d90 > R.cartera.saldo * 0.2 ? 'warn' : '')}
+    ${anKpi('Clientes activos', R.clientes.activos90, `compraron en 90 días · ${R.clientes.nuevos90} nuevos`)}
+    ${anKpi('Pedidos web', W.pedidos || 0, `${W.pedidosVendidos || 0} vendidos · ${A.dias} días`)}
+  </div>`;
+
+  // Ventas por mes + contado / crédito
+  const meses = (R.mensual || []).slice(-13);
+  h += `<div class="an-grid2">` +
+    anSec('Ventas por mes', 'precio de venta con ISV, últimos 13 meses', svgBars(meses.map(m => ({ l: m.m.slice(2).replace('-', '/'), v: m.v })), 'l', 'v')) +
+    anSec('Contado, crédito y cobros', 'por mes', anTabla([
+      { t: 'Mes', f: x => x.m }, { t: 'Contado', n: 1, f: x => L0(x.co) }, { t: 'Crédito', n: 1, f: x => L0(x.cr) },
+      { t: '% crédito', n: 1, f: x => (x.cr + x.co) > 0 ? Math.round(x.cr / (x.cr + x.co) * 100) + '%' : '—' },
+      { t: 'Abonos cobrados', n: 1, f: x => L0(((R.abonos || []).find(a => a.m === x.m) || {}).v || 0) }
+    ], (R.pago || []).slice(-7).reverse())) + `</div>`;
+
+  // Día y hora + categorías
+  h += `<div class="an-grid2">` +
+    anSec('Cuándo se vende', 'último año · más dorado = más ventas', heatDiaHora(R.diaHora || [])) +
+    anSec('Categorías', '90 días contra los 90 anteriores', anTabla([
+      { t: 'Categoría', f: c => escH(c.n) }, { t: 'Venta 90 d', n: 1, f: c => L0(c.v) },
+      { t: 'Cambio', n: 1, f: c => { const d = varPct(c.v, c.va); return `<span class="${d >= 0 ? 't-up' : 't-down'}">${signo(d)}</span>`; } },
+      { t: 'Margen', n: 1, f: c => { const n = c.v / 1.15; return n > 0 ? Math.round((n - c.c) / n * 100) + '%' : '—'; } },
+      { t: 'Stock a costo', n: 1, f: c => L0(((R.stockCat || []).find(s => s.n === c.n) || {}).vc || 0) },
+      { t: 'Días de stock', n: 1, f: c => { const s = ((R.stockCat || []).find(x => x.n === c.n) || {}).vc || 0; return c.c > 0 ? Math.round(s / (c.c / 90)) : '—'; } }
+    ], (R.categorias || []).filter(c => c.v > 0 || c.va > 0).sort((a, b) => b.v - a.v))) + `</div>`;
+
+  // Productos
+  const marcaWeb = (n, stock) => { if (!allProducts.length) return ''; if (!(stock > 0)) return '<span class="an-tag rojo">agotado</span>'; const p = allProducts.find(x => sinTil(x.nombre) === sinTil(n)); return !p ? '<span class="an-tag">no está en la web</span>' : !p.imagen ? '<span class="an-tag oro">sin foto</span>' : ''; };
+  h += `<div class="an-grid2">` +
+    anSec('Reponer', 'se venden bien y quedan para menos de 3 semanas', anTabla([
+      { t: 'Producto', f: r => escH(r.n) }, { t: 'En tienda', n: 1, f: r => r.s }, { t: 'Vendidos 90 d', n: 1, f: r => r.u90 }, { t: 'Alcanza', n: 1, f: r => r.dc <= 0 ? '<span class="t-down">agotado</span>' : r.dc + ' días' }
+    ], R.reponer || [], 'Nada urgente para reponer.'), 'anReponer') +
+    anSec('Más vendidos (30 días)', 'en la tienda física y web', anTabla([
+      { t: 'Producto', f: r => escH(r.n) + marcaWeb(r.n, r.s) }, { t: 'Unid.', n: 1, f: r => r.u }, { t: 'Venta', n: 1, f: r => L0(r.v) }, { t: 'Quedan', n: 1, f: r => r.s }
+    ], R.top30 || [])) + `</div>`;
+  h += `<div class="an-grid2">` +
+    anSec('Sin movimiento', `${R.muertosTot.k} productos sin ventas en 1 año · ${L0(R.muertosTot.v)} a costo`, anTabla([
+      { t: 'Producto', f: r => escH(r.n) }, { t: 'Categoría', f: r => escH(r.c) }, { t: 'Unid.', n: 1, f: r => r.s }, { t: 'A costo', n: 1, f: r => L0(r.v) },
+      { t: 'Última venta', n: 1, f: r => r.d >= 9999 ? 'nunca' : 'hace ' + r.d + ' d' }
+    ], R.muertos || []), 'anMuertos') +
+    anSec('Margen bajo', 'menos de 25% sobre el precio sin ISV', anTabla([
+      { t: 'Producto', f: r => escH(r.n) }, { t: 'Precio', n: 1, f: r => L0(r.p) }, { t: 'Costo', n: 1, f: r => L0(r.co) }, { t: 'Margen', n: 1, f: r => r.m + '%' }
+    ], R.margenBajo || [], 'Ningún producto con margen bajo. 👍')) + `</div>`;
+
+  // Clientes y cartera
+  const plantillaReact = 'Hola {primer_nombre}, ¡tanto tiempo! Te escribimos de Gaby\'s Fashion: llegaron novedades que te pueden gustar. Mirá la tienda: https://gabysfashion.netlify.app';
+  h += `<div class="an-grid2">` +
+    anSec('Para reactivar', 'compraron 3+ veces, no compran hace 4+ meses y no deben', anTabla([
+      { t: 'Cliente', f: c => escH(c.n) }, { t: 'Compras', n: 1, f: c => c.k }, { t: 'Total', n: 1, f: c => L0(c.v) }, { t: 'Última', n: 1, f: c => 'hace ' + Math.round(c.d / 30) + ' meses' },
+      { t: '', f: c => waLink(c.t, plantillaReact.replace('{primer_nombre}', String(c.n).split(/\s+/)[0]), 'Escribir') }
+    ], R.reactivar || [], 'Nadie para reactivar.'), 'anReactivar') +
+    anSec('Cartera sin abonar', 'saldo y más de 45 días sin abono', anBarras([
+      { l: '0–30 días', v: R.cartera.d0_30 }, { l: '31–60 días', v: R.cartera.d31_60 }, { l: '61–90 días', v: R.cartera.d61_90 }, { l: 'Más de 90', v: R.cartera.d90 }
+    ], L0) + '<div style="height:.8rem"></div>' + anTabla([
+      { t: 'Cliente', f: c => escH(c.n) }, { t: 'Saldo', n: 1, f: c => L0(c.s) }, { t: 'Último abono', n: 1, f: c => c.da < 0 ? 'nunca' : 'hace ' + c.da + ' d' },
+      { t: '', f: c => waLink(c.t, mensajeCobro({ nombre: c.n, saldo: c.s, abonos: [] }), 'Recordar') + textoRecordado(c.t) }
+    ], R.sinAbonar || []), 'anCartera') + `</div>`;
+
+  // Web
+  const conv = W.sesiones ? (W.pedidos / W.sesiones * 100) : 0;
+  const diasWeb = Object.keys(W.porDia || {}).sort().slice(-31);
+  h += anSec('La página web', `últimos ${A.dias} días`, `<div class="an-kpis">
+      ${anKpi('Visitas', W.sesiones || 0, (W.visitas || 0) + ' entradas')}
+      ${anKpi('Agregaron al carrito', W.sesionesCarrito || 0, W.sesiones ? Math.round(W.sesionesCarrito / W.sesiones * 100) + '% de las visitas' : '')}
+      ${anKpi('Pedidos por WhatsApp', W.pedidos || 0, L0(W.montoPedidos || 0) + ' en carritos')}
+      ${anKpi('Conversión', conv.toFixed(1) + '%', 'visitas que mandaron pedido')}
+      ${anKpi('Vendido desde la web', L0(W.montoVendido || 0), (W.pedidosVendidos || 0) + ' pedidos marcados como vendidos', 'up')}
+    </div>` +
+    (diasWeb.length ? svgBars(diasWeb.map(d => ({ l: d.slice(5).replace('-', '/'), v: W.porDia[d].visitas })), 'l', 'v').replace(/L\. /g, '') : '') +
+    `<div class="an-grid2" style="margin-top:1rem"><div>` + '<div class="an-nota" style="margin-bottom:.5rem">LO MÁS BUSCADO</div>' + anTabla([
+      { t: 'Búsqueda', f: b => escH(b.termino) }, { t: 'Veces', n: 1, f: b => b.veces }, { t: 'Sin resultado', n: 1, f: b => b.sinResultado ? `<span class="t-down">${b.sinResultado}</span>` : '' }
+    ], W.busquedas || [], 'Todavía no hay búsquedas registradas.') + `</div><div>` + '<div class="an-nota" style="margin-bottom:.5rem">MÁS AGREGADOS AL CARRITO</div>' + anTabla([
+      { t: 'Producto', f: c => escH(c.nombre) }, { t: 'Veces', n: 1, f: c => c.veces }
+    ], W.carrito || [], 'Todavía no hay datos del carrito.') +
+    (Object.keys(W.cupones || {}).length ? '<div class="an-nota" style="margin:.9rem 0 .4rem">CUPONES USADOS</div>' + Object.entries(W.cupones).map(([k, v]) => `<span class="an-tag oro">${escH(k)} × ${v}</span>`).join(' ') : '') +
+    `</div></div>`);
+
+  // Revisión de precios
+  const rev = A.revision || [];
+  h += anSec('Revisión de precios', 'precio de la página contra RMS, en cada sync', anTabla([
+    { t: 'Producto', f: r => escH(r.producto) }, { t: 'Página', n: 1, f: r => r.precio_pagina ? L0(r.precio_pagina) : '' }, { t: 'RMS', n: 1, f: r => escH(r.precio_rms) },
+    { t: 'Costo', n: 1, f: r => r.costo ? L0(r.costo) : '' }, { t: 'Motivo', f: r => `<span class="an-tag ${r.tipo === 'costo' ? 'rojo' : 'oro'}">${r.tipo === 'costo' ? 'bajo costo' : 'precio'}</span> ${escH(r.motivo)}` }
+  ], rev, 'Todos los precios de la página coinciden con RMS. 👍'), 'anRevision');
+
+  // Mejores clientes y combos
+  h += `<div class="an-grid2">` +
+    anSec('Mejores clientes', 'lo que compraron en el último año', anTabla([
+      { t: 'Cliente', f: c => escH(c.n) }, { t: 'Último año', n: 1, f: c => L0(c.v) }, { t: 'Compras', n: 1, f: c => c.k }, { t: 'Debe', n: 1, f: c => c.s > 0 ? L0(c.s) : '' }
+    ], R.mejores || [])) +
+    anSec('Se compran juntos', 'último año · ideas para combos', anTabla([
+      { t: 'Producto', f: c => escH(c.a) }, { t: 'con', f: c => escH(c.b) }, { t: 'Veces', n: 1, f: c => c.k }
+    ], R.canasta || [])) + `</div>`;
+
+  h += '<p class="an-nota">Supuestos: los precios de RMS incluyen ISV 15% (el margen se calcula sin ISV) · ventas al crédito = pago tipo 3 de RMS · se excluyen los clientes genéricos de mostrador.</p>';
+  document.getElementById('anCuerpo').innerHTML = h;
+}
+
+function exportAnalitica() {
+  const A = ANALITICA;
+  if (!A || !A.rms) { setStatus('Primero cargá la analítica.', 'error'); return; }
+  const R = A.rms, W = A.web || {};
+  const limpio = s => String(s || '').replace(/<[^>]+>/g, '');
+  exportarExcel('analitica-gabys-fashion', [
+    { nombre: 'Consejos', filas: generarConsejos(A).map(c => ({ Prioridad: c.nivel, Consejo: limpio(c.titulo), Detalle: limpio(c.texto) })) },
+    { nombre: 'Ventas por mes', filas: (R.mensual || []).map(m => ({ Mes: m.m, Venta: m.v, Costo: m.c, Unidades: m.u, Ventas: m.t })) },
+    { nombre: 'Contado y crédito', filas: (R.pago || []).map(p => ({ Mes: p.m, Contado: p.co, Crédito: p.cr, Abonos: ((R.abonos || []).find(a => a.m === p.m) || {}).v || 0 })) },
+    { nombre: 'Categorías', filas: (R.categorias || []).map(c => ({ Categoría: c.n, 'Venta 90 d': c.v, 'Venta 90 d anteriores': c.va, 'Costo 90 d': c.c, Unidades: c.u })) },
+    { nombre: 'Reponer', filas: (R.reponer || []).map(r => ({ Producto: r.n, Categoría: r.c, 'En tienda': r.s, 'Vendidos 90 d': r.u90, 'Días que alcanza': r.dc })) },
+    { nombre: 'Sin movimiento', filas: (R.muertos || []).map(r => ({ Producto: r.n, Categoría: r.c, Unidades: r.s, 'Valor a costo': r.v, 'Días sin venta': r.d >= 9999 ? 'nunca' : r.d })) },
+    { nombre: 'Margen bajo', filas: (R.margenBajo || []).map(r => ({ Producto: r.n, Precio: r.p, Costo: r.co, 'Margen %': r.m, Existencia: r.s })) },
+    { nombre: 'Más vendidos 90 d', filas: (R.top90 || []).map(r => ({ Producto: r.n, Categoría: r.c, Unidades: r.u, Venta: r.v, Quedan: r.s })) },
+    { nombre: 'Reactivar', filas: (R.reactivar || []).map(c => ({ Cliente: c.n, Teléfono: c.t, Compras: c.k, Total: c.v, 'Días sin comprar': c.d })) },
+    { nombre: 'Cartera sin abonar', filas: (R.sinAbonar || []).map(c => ({ Cliente: c.n, Teléfono: c.t, Saldo: c.s, 'Días sin abonar': c.da < 0 ? 'nunca' : c.da })) },
+    { nombre: 'Búsquedas web', filas: (W.busquedas || []).map(b => ({ Búsqueda: b.termino, Veces: b.veces, 'Sin resultado': b.sinResultado })) },
+    { nombre: 'Carrito web', filas: (W.carrito || []).map(c => ({ Producto: c.nombre, Veces: c.veces })) },
+    { nombre: 'Revisión de precios', filas: (A.revision || []).map(r => ({ Producto: r.producto, 'Precio página': r.precio_pagina, 'Precio RMS': r.precio_rms, Costo: r.costo, Motivo: r.motivo, Códigos: r.codigos })) }
+  ]);
+}
+
+// Config pública al abrir el panel (destacados, días de "Nuevo", mensajes)
+leerConfigHoja().catch(() => {});
 </script>
 </body>
 </html>

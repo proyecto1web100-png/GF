@@ -89,7 +89,12 @@ function Write-Log($msg) {
     $line = "$timestamp - $msg"
     Write-Host $line
     Add-Content -Path $LOG_FILE -Value $line
+    # Lo de esta corrida, para el estado que muestra el panel
+    if ($null -ne $script:LogCorrida) { $script:LogCorrida.Add($line) }
 }
+$script:LogCorrida = New-Object System.Collections.Generic.List[string]
+$script:InicioSync = Get-Date
+$script:ProductosEnviados = 0
 
 # ════════════════════════════════════════════════════════════
 #  GOOGLE SHEETS API - crear hojas y columnas automaticamente
@@ -278,6 +283,13 @@ function Invoke-Query($connStr, $query) {
 
 Write-Log "Iniciando sincronizacion..."
 
+# Analitica del panel, revision de precios y estado del sync (archivo privado)
+$script:ModuloAnalitica = Join-Path $PSScriptRoot 'analitica_tienda.ps1'
+if (Test-Path $script:ModuloAnalitica) { . $script:ModuloAnalitica }
+function Save-EstadoSync([string]$resultado) {
+    if (Get-Command Write-SyncEstado -ErrorAction SilentlyContinue) { Write-SyncEstado $resultado }
+}
+
 $connStr = Get-ConnStr
 
 # 1. LEER PRODUCTOS DESDE SQL SERVER
@@ -377,6 +389,7 @@ try {
                     precio    = "L. " + [math]::Round($it.precio, 2)
                     categoria = $(if ($it.categoria) { $it.categoria } else { $cat })
                     cantidad  = $it.disp
+                    ingreso   = $(if ($it.ingreso -gt [datetime]::MinValue) { $it.ingreso.ToString('yyyy-MM-dd') } else { '' })
                 })
             }
             $separados.Add($conStock[0].nombre + " (" + $conStock.Count + " codigos)")
@@ -387,11 +400,14 @@ try {
         # sale del codigo vigente: con existencia primero, luego el de ingreso
         # mas reciente (no MAX(Price), que publicaba el precio del agotado).
         $vig = @($items | Sort-Object @{e={ if ($_.disp -gt 0) { 0 } else { 1 } }}, @{e={$_.ingreso}; Descending=$true}, @{e={$_.id}; Descending=$true})[0]
+        # ingreso = ultimo ingreso de mercaderia en RMS. La hoja solo lo usa
+        # para los productos que todavia no tienen fecha de ingreso a la web.
         $products.Add([PSCustomObject]@{
             nombre    = $vig.nombre
             precio    = "L. " + [math]::Round($vig.precio, 2)
             categoria = $cat
             cantidad  = $(if ($conStock.Count -gt 0) { $conStock[0].disp } else { 0 })
+            ingreso   = $(if ($vig.ingreso -gt [datetime]::MinValue) { $vig.ingreso.ToString('yyyy-MM-dd') } else { '' })
         })
     }
     Write-Log ("Productos leidos desde RMS: " + $products.Count)
@@ -411,13 +427,16 @@ try {
     }
 } catch {
     Write-Log ("ERROR al leer SQL Server: " + $_)
+    Save-EstadoSync 'fallida'
     exit 1
 }
 
 if ($products.Count -eq 0) {
     Write-Log "No se encontraron productos activos. Sincronizacion cancelada."
+    Save-EstadoSync 'sin productos'
     exit 0
 }
+$script:ProductosEnviados = $products.Count
 
 # 2. ENVIAR AL APPS SCRIPT EN BLOQUES DE 500
 try {
@@ -445,6 +464,7 @@ try {
     Write-Log ("Google Sheet actualizado con " + $total + " productos.")
 } catch {
     Write-Log ("ERROR al enviar a Google Sheets: " + $_)
+    Save-EstadoSync 'fallida'
     exit 1
 }
 
@@ -738,6 +758,16 @@ FROM [Transaction]
     $script:SyncErrores++
 }
 
+# ============================================================
+#  ANALITICA DEL PANEL Y REVISION DE PRECIOS
+#  Van al archivo privado. Si fallan se avisa en el log, pero no marcan
+#  el sync como fallido: la tienda ya quedo actualizada.
+# ============================================================
+if (Get-Command Sync-AnaliticaTienda -ErrorAction SilentlyContinue) {
+    try { Sync-AnaliticaTienda $connStr } catch { Write-Log ("AVISO: no se pudo calcular la analitica del panel: " + $_) }
+    try { Sync-RevisionPrecios } catch { Write-Log ("AVISO: no se pudo correr la revision de precios: " + $_) }
+}
+
 
 # ============================================================
 #  VERIFICACION FINAL
@@ -798,8 +828,10 @@ try {
 
 if ($script:SyncErrores -gt 0) {
     Write-Log ("SINCRONIZACION FALLIDA: " + $script:SyncErrores + " error(es). El dia NO se marca como sincronizado; se reintentara en el proximo encendido.")
+    Save-EstadoSync 'fallida'
     exit 1
 }
 
 Write-Log "Sincronizacion verificada correctamente."
+Save-EstadoSync 'correcta'
 exit 0

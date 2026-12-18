@@ -1,5 +1,7 @@
 // ════════════════════════════════════════════════════════════
-//  Gaby's Fashion — Google Apps Script v8.6
+//  Gaby's Fashion — Google Apps Script v9.0
+//  Cambios v9: ingreso_web (Nuevo automatico), pedidos web, busquedas,
+//    cupones, banners con fecha y analitica para el panel (al final).
 //  Cambios vs v7:
 //    - Limpieza de productos repetidos (limpiarProductosDuplicados)
 //    - Fotos en Cloudinary (contarImagenesImgbb, migrarImagenesACloudinary,
@@ -35,7 +37,7 @@ function doGet(e) {
       const data    = sheet.getDataRange().getValues();
       const banners = [];
       for (let i = 1; i < data.length; i++) {
-        if (data[i][0]) banners.push({ imagen: data[i][0], titulo: data[i][1], subtitulo: data[i][2] });
+        if (data[i][0]) banners.push({ imagen: data[i][0], titulo: data[i][1], subtitulo: data[i][2], desde: data[i][3] || '', hasta: data[i][4] || '' });
       }
       return out(JSON.stringify(banners));
     } catch (err) { return out('[]'); }
@@ -96,6 +98,12 @@ function doPost(e) {
     // Cliente no necesita token (viene del sitio publico)
     if (data.type === 'cliente') return handleCliente(data);
 
+    // Tienda publica: busquedas/carrito, pedidos enviados por WhatsApp y
+    // cupones. Sin SECRET; cada uno limita tamanos y solo agrega filas.
+    if (data.type === 'web_eventos')   return handleWebEventos(data);
+    if (data.type === 'pedido_web')    return handlePedidoWeb(data);
+    if (data.type === 'cupon_validar') return handleCuponValidar(data);
+
     // Cuentas de cliente: tampoco llevan SECRET (el sitio es publico).
     // Cada una valida lo suyo: clave, sesion firmada o nombre exacto de RMS.
     if (data.type === 'auth_check')    return handleAuthCheck(data);
@@ -128,6 +136,11 @@ function doPost(e) {
     if (type === 'auth_borrar')      return handleAuthBorrar(data);  // solo desde el panel
     if (type === 'cobros')           return handleCobrosPanel(data); // solo desde el panel
     if (type === 'cuentas_web')      return handleCuentasWeb(data);  // solo desde el panel
+    if (type === 'panel_analitica')  return handlePanelAnalitica(data); // solo desde el panel
+    if (type === 'pedidos_listar')   return handlePedidosListar(data);  // solo desde el panel
+    if (type === 'pedido_estado')    return handlePedidoEstado(data);   // solo desde el panel
+    if (type === 'cupones_listar')   return handleCuponesListar(data);  // solo desde el panel
+    if (type === 'cupones_guardar')  return handleCuponesGuardar(data); // solo desde el panel
 
     return ok('tipo desconocido: ' + type);
   } catch (err) {
@@ -138,8 +151,13 @@ function doPost(e) {
 // ── PRODUCTOS ────────────────────────────────────────────────
 //  Optimizado: 1 lectura + 2 escrituras por bloque.
 //  Antes hacia un setValue por celda (~10 por producto).
-const PROD_HEADERS = ['nombre','categoria','subcategoria','precio','descripcion','cantidad','emoji','imagen','nuevo','oculto'];
-const PROD_COL = { nombre:0, categoria:1, subcategoria:2, precio:3, descripcion:4, cantidad:5, emoji:6, imagen:7, nuevo:8, oculto:9 };
+// ingreso_web: dia (yyyy-MM-dd) en que el producto aparecio en la pagina,
+// o volvio a aparecer despues de agotarse. La tienda lo marca "Nuevo" los
+// primeros dias (Config diasNuevo). Lo pone el sync, no el panel.
+const PROD_HEADERS = ['nombre','categoria','subcategoria','precio','descripcion','cantidad','emoji','imagen','nuevo','oculto','ingreso_web'];
+const PROD_COL = { nombre:0, categoria:1, subcategoria:2, precio:3, descripcion:4, cantidad:5, emoji:6, imagen:7, nuevo:8, oculto:9, ingreso_web:10 };
+const TZ = 'America/Tegucigalpa';
+function hoyHN() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
 
 function handleProductos(data) {
   const lock = LockService.getScriptLock();
@@ -161,13 +179,20 @@ function escribirProductos(data) {
   // repetidos al guardar. Las filas nuevas solo las crea el sync de RMS.
   const soloActualizar = data.soloActualizar === true;
 
-  // 1) Asegurar la fila de encabezados
+  // 1) Asegurar la fila de encabezados (se reescribe entera: asi aparece sola
+  //    la columna ingreso_web en hojas viejas)
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, NCOL).setValues([PROD_HEADERS]).setFontWeight('bold');
   } else if (sheet.getRange(1, 1).getValue() !== 'nombre') {
     sheet.insertRowBefore(1);
     sheet.getRange(1, 1, 1, NCOL).setValues([PROD_HEADERS]).setFontWeight('bold');
+  } else if (sheet.getRange(1, NCOL).getValue() !== PROD_HEADERS[NCOL - 1]) {
+    sheet.getRange(1, 1, 1, NCOL).setValues([PROD_HEADERS]).setFontWeight('bold');
   }
+  // La fecha va como texto: si Sheets la convierte en fecha, la pagina la
+  // recibe como "Date(2026,11,17)".
+  sheet.getRange(1, NCOL, sheet.getMaxRows(), 1).setNumberFormat('@');
+  const hoy = hoyHN();
 
   if (!productos.length) return ok('0 productos procesados, 0 nuevos agregados');
 
@@ -183,7 +208,17 @@ function escribirProductos(data) {
   }
 
   // Aplica los campos de un producto sobre una fila (arreglo de 10 celdas)
-  const aplicar = (fila, p) => {
+  const aplicar = (fila, p, esNueva) => {
+    // Fecha de ingreso a la pagina (solo la pone el sync de RMS):
+    //  - fila nueva con existencia, o que vuelve a tener existencia -> hoy
+    //  - fila con existencia que nunca tuvo fecha (hojas de antes de esta
+    //    version) -> el ultimo ingreso de mercaderia en RMS
+    if (!soloActualizar && p.cantidad !== undefined) {
+      const antes = parseFloat(fila[PROD_COL.cantidad]) || 0;
+      const ahora = parseFloat(p.cantidad) || 0;
+      if (ahora >= 1 && (esNueva || antes < 1)) fila[PROD_COL.ingreso_web] = hoy;
+      else if (ahora >= 1 && !fila[PROD_COL.ingreso_web]) fila[PROD_COL.ingreso_web] = p.ingreso || hoy;
+    }
     fila[PROD_COL.nombre]    = p.nombre    || '';
     fila[PROD_COL.categoria] = p.categoria || '';
     fila[PROD_COL.precio]    = p.precio    || '';
@@ -212,16 +247,16 @@ function escribirProductos(data) {
     if (!key) return;
 
     if (idx[key] !== undefined) {
-      aplicar(valores[idx[key]], p);
+      aplicar(valores[idx[key]], p, false);
       actualizados++;
     } else if (soloActualizar) {
       return;
     } else if (idxNuevos[key] !== undefined) {
-      aplicar(nuevos[idxNuevos[key]], p);
+      aplicar(nuevos[idxNuevos[key]], p, true);
     } else {
       const fila = new Array(NCOL).fill('');
       idxNuevos[key] = nuevos.length;
-      nuevos.push(aplicar(fila, p));
+      nuevos.push(aplicar(fila, p, true));
     }
   });
 
@@ -852,10 +887,13 @@ function handleBanners(data) {
   const ss      = SpreadsheetApp.openById(SHEET_ID);
   const sheet   = ss.getSheetByName('Banners') || ss.insertSheet('Banners');
   const banners = data.banners || [];
-  const headers = ['imagen','titulo','subtitulo'];
+  // desde / hasta (yyyy-MM-dd, opcionales): la tienda solo muestra el banner
+  // dentro de esas fechas.
+  const headers = ['imagen','titulo','subtitulo','desde','hasta'];
 
   sheet.clearContents();
-  const bloque = [headers].concat(banners.map(b => [b.imagen || '', b.titulo || '', b.subtitulo || '']));
+  sheet.getRange(1, 4, sheet.getMaxRows(), 2).setNumberFormat('@');
+  const bloque = [headers].concat(banners.map(b => [b.imagen || '', b.titulo || '', b.subtitulo || '', b.desde || '', b.hasta || '']));
   sheet.getRange(1, 1, bloque.length, headers.length).setValues(bloque);
   sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
 
@@ -1880,4 +1918,266 @@ function crearHojaPrivada() {
   Logger.log(ss.getId());
   Logger.log('Archivo: ' + ss.getUrl());
   Logger.log('IMPORTANTE: este archivo NO debe compartirse con "cualquiera con el enlace".');
+}
+
+// ════════════════════════════════════════════════════════════
+//  v9 — TIENDA: PEDIDOS WEB, BUSQUEDAS, CUPONES Y ANALITICA
+//  Todo vive en el archivo PRIVADO (no en la hoja publica).
+//    PedidosWeb : cada carrito que el cliente manda por WhatsApp
+//    EventosWeb : busquedas, productos agregados al carrito y visitas
+//    Cupones    : codigos de descuento (se editan en el panel)
+//    Analitica, RevisionPrecios, SyncEstado : los escribe el sync de RMS
+//                 (PowerShell, cuenta de servicio); aqui solo se leen.
+// ════════════════════════════════════════════════════════════
+
+const PEDIDO_HEADERS = ['id','fecha','telefono','nombre','items','unidades','subtotal','descuento_cupon','total','cupon','estado','nota'];
+const EVENTO_HEADERS = ['fecha','tipo','valor','n','sesion'];
+const CUPON_HEADERS  = ['codigo','tipo','valor','minimo','desde','hasta','usos_max','usos','activo','nota'];
+const EVENTOS_MAX_FILAS = 80000;   // al pasarse se borran las mas viejas
+
+function hojaPrivada(nombre, headers) {
+  const ss = privateSS();
+  let sh = ss.getSheetByName(nombre);
+  if (!sh) {
+    sh = ss.insertSheet(nombre);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
+  }
+  return sh;
+}
+
+function txt(v, max) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, max || 120); }
+function num(v) { const n = parseFloat(v); return isFinite(n) ? Math.round(n * 100) / 100 : 0; }
+function ahoraHN() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
+
+function leerFilas(sh, headers) {
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getDisplayValues().map(f => {
+    const o = {};
+    headers.forEach((h, i) => { o[h] = f[i]; });
+    return o;
+  });
+}
+
+// ── Eventos de la tienda (busquedas, carrito, visitas) ───────
+function handleWebEventos(data) {
+  const TIPOS = { busqueda: 1, carrito: 1, visita: 1 };
+  const sesion = txt(data.sesion, 24);
+  const filas = (Array.isArray(data.eventos) ? data.eventos : []).slice(0, 40)
+    .filter(e => e && TIPOS[e.t])
+    .map(e => [ahoraHN(), e.t, e.t === 'busqueda' ? txt(e.v, 80).toLowerCase() : txt(e.v, 80), Math.max(0, Math.min(9999, parseInt(e.n, 10) || 0)), sesion]);
+  if (!filas.length) return ok('0 eventos');
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return ok('ocupado');
+  try {
+    const sh = hojaPrivada('EventosWeb', EVENTO_HEADERS);
+    sh.getRange(sh.getLastRow() + 1, 1, filas.length, EVENTO_HEADERS.length).setValues(filas);
+    const sobran = sh.getLastRow() - 1 - EVENTOS_MAX_FILAS;
+    if (sobran > 0) sh.deleteRows(2, sobran + 5000);
+  } finally { lock.releaseLock(); }
+  return ok(filas.length + ' eventos');
+}
+
+// ── Pedido enviado por WhatsApp desde el carrito ─────────────
+function handlePedidoWeb(data) {
+  const items = (Array.isArray(data.items) ? data.items : []).slice(0, 60).map(i => ({
+    nombre: txt(i.nombre, 90), cantidad: Math.max(1, Math.min(99, parseInt(i.cantidad, 10) || 1)), precio: num(i.precio)
+  })).filter(i => i.nombre);
+  if (!items.length) return out(JSON.stringify({ ok: false, error: 'pedido vacio' }));
+
+  const subtotal = items.reduce((a, i) => a + i.precio * i.cantidad, 0);
+  // El cupon se vuelve a validar aqui: lo que diga la pagina no cuenta.
+  let cupon = '', desc = 0;
+  if (data.cupon) {
+    const c = validarCupon(data.cupon, subtotal);
+    if (c.ok) { cupon = c.codigo; desc = c.descuento; }
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return out(JSON.stringify({ ok: false, error: 'ocupado' }));
+  try {
+    const sh = hojaPrivada('PedidosWeb', PEDIDO_HEADERS);
+    const id = txt(data.id, 12) || Utilities.getUuid().slice(0, 6).toUpperCase();
+    sh.appendRow([
+      id, ahoraHN(), txt(data.telefono, 20), txt(data.nombre, 60),
+      JSON.stringify(items).slice(0, 45000),
+      items.reduce((a, i) => a + i.cantidad, 0),
+      Math.round(subtotal), Math.round(desc), Math.round(subtotal - desc),
+      cupon, 'pendiente', ''
+    ]);
+    if (cupon) sumarUsoCupon(cupon);
+    return out(JSON.stringify({ ok: true, id: id, descuento: Math.round(desc) }));
+  } finally { lock.releaseLock(); }
+}
+
+// ── Cupones ──────────────────────────────────────────────────
+function cuponesHoja() { return hojaPrivada('Cupones', CUPON_HEADERS); }
+
+function validarCupon(codigo, total) {
+  const cod = txt(codigo, 30).toUpperCase().replace(/\s+/g, '');
+  if (!cod) return { ok: false, error: 'Escribe el codigo del cupon.' };
+  const c = leerFilas(cuponesHoja(), CUPON_HEADERS).find(r => String(r.codigo).toUpperCase() === cod);
+  if (!c || String(c.activo).toLowerCase() === 'no' || String(c.activo).toLowerCase() === 'false') {
+    return { ok: false, error: 'Ese cupon no existe o ya no esta activo.' };
+  }
+  const hoy = hoyHN();
+  if (c.desde && hoy < c.desde) return { ok: false, error: 'Ese cupon todavia no esta vigente.' };
+  if (c.hasta && hoy > c.hasta) return { ok: false, error: 'Ese cupon ya vencio.' };
+  const usosMax = parseInt(c.usos_max, 10) || 0;
+  if (usosMax && (parseInt(c.usos, 10) || 0) >= usosMax) return { ok: false, error: 'Ese cupon ya se uso todas las veces permitidas.' };
+  const minimo = num(c.minimo);
+  if (minimo && total < minimo) return { ok: false, error: 'Ese cupon es para compras desde L. ' + Math.round(minimo) + '.' };
+  const valor = num(c.valor);
+  const tipo = c.tipo === 'monto' ? 'monto' : 'pct';
+  const descuento = tipo === 'monto' ? Math.min(valor, total) : Math.round(total * Math.min(valor, 90) / 100);
+  return { ok: true, codigo: cod, tipo: tipo, valor: valor, minimo: minimo, descuento: descuento };
+}
+
+function handleCuponValidar(data) {
+  return out(JSON.stringify(validarCupon(data.codigo, num(data.total))));
+}
+
+function sumarUsoCupon(cod) {
+  const sh = cuponesHoja();
+  if (sh.getLastRow() < 2) return;
+  const cods = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  const col = CUPON_HEADERS.indexOf('usos') + 1;
+  for (let i = 0; i < cods.length; i++) {
+    if (String(cods[i][0]).toUpperCase() === cod) {
+      const cel = sh.getRange(i + 2, col);
+      cel.setValue(String((parseInt(cel.getValue(), 10) || 0) + 1));
+      return;
+    }
+  }
+}
+
+function handleCuponesListar() {
+  return out(JSON.stringify({ ok: true, cupones: leerFilas(cuponesHoja(), CUPON_HEADERS) }));
+}
+
+// Reescribe la lista; los usos se toman de la hoja (no del panel) para no
+// perder los que entraron mientras el panel estaba abierto.
+function handleCuponesGuardar(data) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = cuponesHoja();
+    const usos = {};
+    leerFilas(sh, CUPON_HEADERS).forEach(r => { usos[String(r.codigo).toUpperCase()] = r.usos; });
+    const filas = (Array.isArray(data.cupones) ? data.cupones : []).slice(0, 300).map(c => {
+      const cod = txt(c.codigo, 30).toUpperCase().replace(/\s+/g, '');
+      return [cod, c.tipo === 'monto' ? 'monto' : 'pct', String(num(c.valor)), String(num(c.minimo)),
+              txt(c.desde, 10), txt(c.hasta, 10), String(parseInt(c.usos_max, 10) || 0),
+              String(usos[cod] || 0), c.activo === false || c.activo === 'no' ? 'no' : 'si', txt(c.nota, 120)];
+    }).filter(f => f[0]);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, CUPON_HEADERS.length).clearContent();
+    if (filas.length) sh.getRange(2, 1, filas.length, CUPON_HEADERS.length).setValues(filas);
+    return ok(filas.length + ' cupones guardados');
+  } finally { lock.releaseLock(); }
+}
+
+// ── Pedidos para el panel ────────────────────────────────────
+function handlePedidosListar(data) {
+  const filas = leerFilas(hojaPrivada('PedidosWeb', PEDIDO_HEADERS), PEDIDO_HEADERS);
+  const max = Math.min(parseInt(data.max, 10) || 1000, 5000);
+  return out(JSON.stringify({ ok: true, pedidos: filas.slice(-max).reverse() }));
+}
+
+function handlePedidoEstado(data) {
+  const ESTADOS = { pendiente: 1, vendido: 1, no_concretado: 1 };
+  if (!ESTADOS[data.estado]) return out(JSON.stringify({ ok: false, error: 'estado invalido' }));
+  const sh = hojaPrivada('PedidosWeb', PEDIDO_HEADERS);
+  if (sh.getLastRow() < 2) return out(JSON.stringify({ ok: false, error: 'no hay pedidos' }));
+  const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues();
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (ids[i][0] === String(data.id)) {
+      sh.getRange(i + 2, PEDIDO_HEADERS.indexOf('estado') + 1, 1, 2).setValues([[data.estado, txt(data.nota, 200)]]);
+      return ok('pedido ' + data.id + ': ' + data.estado);
+    }
+  }
+  return out(JSON.stringify({ ok: false, error: 'pedido no encontrado' }));
+}
+
+// ── Analitica para el panel ──────────────────────────────────
+//  Junta en una sola respuesta: lo que calculo el sync desde RMS, la
+//  revision de precios, el estado del ultimo sync y el resumen de lo que
+//  hacen los clientes en la pagina (ultimos N dias).
+function handlePanelAnalitica(data) {
+  const ss = privateSS();
+  const dias = Math.max(1, Math.min(parseInt(data.dias, 10) || 30, 180));
+  const res = { ok: true, generado: ahoraHN(), dias: dias };
+
+  // Analitica de RMS: JSON partido en varias celdas (max 50 000 por celda)
+  const shA = ss.getSheetByName('Analitica');
+  if (shA && shA.getLastRow() > 1) {
+    const partes = shA.getRange(2, 1, shA.getLastRow() - 1, 2).getValues()
+      .sort((a, b) => Number(a[0]) - Number(b[0])).map(f => String(f[1])).join('');
+    try { res.rms = JSON.parse(partes); } catch (e) { res.rmsError = 'analitica ilegible: ' + e.message; }
+  }
+
+  const shR = ss.getSheetByName('RevisionPrecios');
+  if (shR && shR.getLastRow() > 1) {
+    const v = shR.getDataRange().getDisplayValues();
+    const h = v[0];
+    res.revision = v.slice(1).map(f => { const o = {}; h.forEach((k, i) => o[k] = f[i]); return o; });
+  }
+
+  const shS = ss.getSheetByName('SyncEstado');
+  if (shS && shS.getLastRow() > 1) {
+    res.sync = {};
+    shS.getRange(2, 1, shS.getLastRow() - 1, 2).getDisplayValues().forEach(f => { if (f[0]) res.sync[f[0]] = f[1]; });
+  }
+
+  res.web = resumenWeb(ss, dias);
+  return out(JSON.stringify(res));
+}
+
+function resumenWeb(ss, dias) {
+  const desde = Utilities.formatDate(new Date(Date.now() - dias * 86400000), TZ, 'yyyy-MM-dd');
+  const web = { busquedas: [], sinResultado: [], carrito: [], porDia: {}, visitas: 0, sesiones: 0, sesionesCarrito: 0 };
+
+  const shE = ss.getSheetByName('EventosWeb');
+  if (shE && shE.getLastRow() > 1) {
+    const filas = shE.getRange(2, 1, shE.getLastRow() - 1, EVENTO_HEADERS.length).getDisplayValues();
+    const busq = {}, carr = {}, ses = {}, sesCarr = {};
+    filas.forEach(f => {
+      const dia = String(f[0]).slice(0, 10);
+      if (dia < desde) return;
+      const tipo = f[1], val = f[2], n = parseInt(f[3], 10) || 0, s = f[4];
+      const d = web.porDia[dia] || (web.porDia[dia] = { visitas: 0, busquedas: 0, carrito: 0, pedidos: 0, monto: 0 });
+      if (s) ses[s] = 1;
+      if (tipo === 'visita') { web.visitas++; d.visitas++; }
+      else if (tipo === 'busqueda' && val) {
+        d.busquedas++;
+        const b = busq[val] || (busq[val] = { termino: val, veces: 0, sinResultado: 0 });
+        b.veces++; if (n === 0) b.sinResultado++;
+      } else if (tipo === 'carrito' && val) {
+        d.carrito++; if (s) sesCarr[s] = 1;
+        carr[val] = (carr[val] || 0) + 1;
+      }
+    });
+    const todas = Object.keys(busq).map(k => busq[k]).sort((a, b) => b.veces - a.veces);
+    web.busquedas = todas.slice(0, 40);
+    web.sinResultado = todas.filter(b => b.sinResultado > 0).sort((a, b) => b.sinResultado - a.sinResultado).slice(0, 40);
+    web.carrito = Object.keys(carr).map(k => ({ nombre: k, veces: carr[k] })).sort((a, b) => b.veces - a.veces).slice(0, 40);
+    web.sesiones = Object.keys(ses).length;
+    web.sesionesCarrito = Object.keys(sesCarr).length;
+  }
+
+  const pedidos = leerFilas(ss.getSheetByName('PedidosWeb'), PEDIDO_HEADERS).filter(p => String(p.fecha).slice(0, 10) >= desde);
+  web.pedidos = pedidos.length;
+  web.pedidosVendidos = pedidos.filter(p => p.estado === 'vendido').length;
+  web.montoPedidos = pedidos.reduce((a, p) => a + (parseFloat(p.total) || 0), 0);
+  web.montoVendido = pedidos.filter(p => p.estado === 'vendido').reduce((a, p) => a + (parseFloat(p.total) || 0), 0);
+  pedidos.forEach(p => {
+    const dia = String(p.fecha).slice(0, 10);
+    const d = web.porDia[dia] || (web.porDia[dia] = { visitas: 0, busquedas: 0, carrito: 0, pedidos: 0, monto: 0 });
+    d.pedidos++; d.monto += parseFloat(p.total) || 0;
+  });
+  const cupones = {};
+  pedidos.forEach(p => { if (p.cupon) cupones[p.cupon] = (cupones[p.cupon] || 0) + 1; });
+  web.cupones = cupones;
+  return web;
 }

@@ -670,7 +670,7 @@
 
 <nav>
   <button type="button" class="promo-strip" id="promoStrip" data-promo-aviso onclick="promoAbrir()">
-    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.4"/></svg><span class="promo-strip-txt"><b><span data-promo-pct>20%</span> de descuento</b> en toda la tienda, solo en la página web</span>
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0z"/><circle cx="8" cy="8" r="1.4"/></svg><span class="promo-strip-txt" id="promoStripTxt"><b><span data-promo-pct>20%</span> de descuento</b> en toda la tienda, solo en la página web</span>
     <span class="promo-strip-link">Condiciones</span>
   </button>
   <div class="nav-row">
@@ -719,8 +719,21 @@
   <div class="cart-items" id="cartItemsEl"></div>
   <div class="cart-footer" id="cartFooter" style="display:none">
     <div class="cart-total-row cart-ahorro-row" id="cartAhorro" style="display:none">
-      <span class="cart-total-label">Ahorro web (-<span data-promo-pct>20%</span>)</span>
+      <span class="cart-total-label">Ahorro con descuentos</span>
       <span class="cart-ahorro-val" id="cartAhorroVal"></span>
+    </div>
+    <!-- Cupón: se valida contra el Apps Script (los códigos no están en la página) -->
+    <div class="cupon-wrap" id="cuponWrap" style="display:none">
+      <div class="cupon-row" id="cuponForm">
+        <input class="cupon-input" id="cuponInput" type="text" placeholder="¿Tienes un cupón?" autocomplete="off" maxlength="30"
+               onkeydown="if(event.key==='Enter'){event.preventDefault();cuponAplicar();}">
+        <button type="button" class="cupon-btn" id="cuponBtn" onclick="cuponAplicar()">Aplicar</button>
+      </div>
+      <div class="cart-total-row cupon-ok" id="cuponOk" style="display:none">
+        <span class="cart-total-label">Cupón <b id="cuponCodigo"></b> <button type="button" class="cupon-quitar" onclick="cuponQuitar()">quitar</button></span>
+        <span class="cart-ahorro-val" id="cuponVal"></span>
+      </div>
+      <p class="cupon-msg" id="cuponMsg"></p>
     </div>
     <div class="cart-total-row">
       <span class="cart-total-label">Total estimado</span>
@@ -1093,6 +1106,7 @@
         <option value="za">Z → A</option>
         <option value="precio-asc">Precio: menor a mayor</option>
         <option value="precio-desc">Precio: mayor a menor</option>
+        <option value="nuevos">Recién llegados primero</option>
       </select>
       <div class="price-filter">
         <input class="price-input" id="precioMin" type="number" min="0" placeholder="L. Min">
@@ -1221,6 +1235,11 @@
         <div class="contact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></div>
         <p class="contact-card-title">Horario</p>
         <p class="contact-card-value" id="contactHorario">Lun – Sáb · 9am–7pm</p>
+      </div>
+      <div class="contact-card" id="contactDireccionCard" style="display:none">
+        <div class="contact-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div>
+        <p class="contact-card-title">Dirección</p>
+        <p class="contact-card-value" id="contactDireccion"></p>
       </div>
     </div>
     <a href="https://wa.me/50499340530?text=Hola%20Gaby's%20Fashion!%20Me%20gustar%C3%ADa%20ver%20sus%20productos" target="_blank" class="whatsapp-btn"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>Escribir por WhatsApp</a>
@@ -1518,7 +1537,9 @@ function applyFilters() {
   const minPrecio = isNaN(_minRaw) ? 0 : _minRaw;
   const maxPrecio = isNaN(_maxRaw) ? Infinity : _maxRaw;
 
-  let filtered = currentCategory === 'Todos' ? [...allProducts] : allProducts.filter(p => p.categoria === currentCategory);
+  let filtered = currentCategory === 'Todos' ? [...allProducts]
+               : currentCategory === CAT_NUEVOS ? allProducts.filter(esNuevo)
+               : allProducts.filter(p => p.categoria === currentCategory);
   if (currentSubcat !== 'Todas') filtered = filtered.filter(p => p.subcategoria === currentSubcat);
 
   if (palabras.length) {
@@ -1536,8 +1557,15 @@ function applyFilters() {
   else if (sort === 'za') filtered.sort((a, b) => (b.nombre || '').localeCompare(a.nombre || ''));
   else if (sort === 'precio-asc') filtered.sort((a, b) => a._precio - b._precio);
   else if (sort === 'precio-desc') filtered.sort((a, b) => b._precio - a._precio);
+  else if (sort === 'nuevos') filtered.sort((a, b) => String(b.ingreso_web || '').localeCompare(String(a.ingreso_web || '')));
+  else if (DESTACADOS.size) {
+    // Orden por defecto: primero los destacados del panel, en su orden
+    const pos = p => DESTACADOS.has(liqKey(p.nombre)) ? DESTACADOS.get(liqKey(p.nombre)) : 1e6;
+    filtered = filtered.map((p, i) => [p, i]).sort((a, b) => (pos(a[0]) - pos(b[0])) || (a[1] - b[1])).map(x => x[0]);
+  }
 
   renderProducts(filtered);
+  if (palabras.length) registrarBusqueda(palabras.join(' '), filtered.length);
 }
 
 // ── LAZY LOADING ─────────────────────────────────────────────
@@ -1587,7 +1615,8 @@ function renderProducts(products) {
 function makeCardHTML(p) {
   const key = cartMakeKey(p);
   _productCache[key] = p;
-  const badge = (p.nuevo || '').toString().toUpperCase() === 'SI' ? '<span class="product-badge">Nuevo</span>' : '';
+  const badge = esNuevo(p) ? '<span class="product-badge">Nuevo</span>'
+              : esDestacado(p) ? '<span class="product-badge badge-destacado">Destacado</span>' : '';
   const liqBadge = p.promoWeb
     ? `<span class="promo-badge"><b>-${p.descuentoPct}%</b><small>Web</small></span>`
     : p.liquidacion
@@ -1604,7 +1633,7 @@ function makeCardHTML(p) {
     <div class="product-info">
       <p class="product-category">${p.categoria || ''}${p.liquidacion ? '<span class="liq-ribbon">Descuento</span>' : ''}</p>
       <p class="product-name">${p.nombre}</p>
-      ${p.descripcion ? `<p class="product-desc">${p.descripcion}</p>` : ''}
+      ${p.descripcion && TIENDA_CFG.showDesc ? `<p class="product-desc">${_escHtml(p.descripcion)}</p>` : ''}
       <div class="product-footer">
         ${precioHTML}
         <button class="btn-cart" data-cart-key="${key}" aria-label="Agregar al carrito"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5h13l-1 12.5h-11z"/><path d="M9 7.5a3 3 0 0 1 6 0"/><path d="M12 11.5v5M9.5 14h5"/></svg><span>Agregar</span></button>
@@ -1727,7 +1756,10 @@ function buildFilters(products) {
   const prodNorm  = prodCats.map(normCat);
   // Solo agregar cats de la hoja Categorias si no hay equivalente en productos
   const sheetExtra = Object.keys(allCatMap).filter(c => !prodNorm.includes(normCat(c)));
-  const cats = ['Todos', ...ordenCats([...prodCats, ...sheetExtra])];
+  // Categorías ocultas desde el panel no aparecen ni como filtro
+  const visibles = ordenCats([...prodCats, ...sheetExtra]).filter(c => !CATS_OCULTAS.has(sinTildes(c)));
+  // "Recién llegados": lo que entró a la página en los últimos días
+  const cats = ['Todos', ...(products.some(esNuevo) ? [CAT_NUEVOS] : []), ...visibles];
   document.getElementById('filterTabs').innerHTML = cats.map(c =>
     `<button class="filter-btn${c === 'Todos' ? ' active' : ''}" onclick="setCategory('${c}')">${c}</button>`
   ).join('');
@@ -1878,12 +1910,14 @@ async function loadLiquidacion() {
     filas.forEach(r => { if (r.clave) cfg[r.clave.toString().trim()] = r.valor; });
     // Redes sociales + comunidad WhatsApp (configurables desde el panel)
     window.GF_WA_COMMUNITY = (cfg.waCommunity || '').toString().trim();
-    try { cacheSet('gf_social_cfg', { storeWA: cfg.storeWA, storeFB: cfg.storeFB, storeIG: cfg.storeIG, waCommunity: cfg.waCommunity,
-                                      horario: cfg.horario, promoWebActiva: cfg.promoWebActiva, promoWebPct: cfg.promoWebPct }); } catch(e){}
+    // Todo lo del panel se guarda para pintarlo al instante en la próxima visita
+    // (menos la lista de liquidación, que puede ser larga y no hace falta antes).
+    try { const c = Object.assign({}, cfg); delete c.liquidacion; cacheSet('gf_social_cfg', c); } catch(e){}
     renderSocialBar(cfg);
     ponerNumeroWA(cfg.storeWA);
     leerHorario(cfg.horario);
     leerPromoWeb(cfg);
+    aplicarConfigTienda(cfg);
     const pct = parseFloat(cfg.liquidacionPct);
     if (!isNaN(pct)) LIQ_PCT = liqAcotar(pct);
 
@@ -1972,7 +2006,21 @@ function liqFormato(num, ejemplo) {
 // Se prende, se apaga y se cambia el porcentaje desde el panel
 // (Info Tienda -> Descuento web), claves promoWebActiva y promoWebPct de la
 // hoja Config. Estos son los valores si la hoja no dice nada.
-const PROMO_WEB = { activa: true, pct: 20 };
+// Opcional: promoWebDesde / promoWebHasta (yyyy-MM-dd) para que se prenda y
+// se apague sola en esas fechas (hora de Honduras).
+const PROMO_WEB = { activa: true, pct: 20, desde: '', hasta: '' };
+
+// Fecha de hoy en Honduras como "yyyy-MM-dd"
+function hoyHN() {
+  const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Tegucigalpa' }));
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function fechaCorta(s) { const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})/); return m ? m[1] : ''; }
+function enFechas(desde, hasta) {
+  const hoy = hoyHN();
+  return (!desde || hoy >= desde) && (!hasta || hoy <= hasta);
+}
+function promoVigente() { return PROMO_WEB.activa && enFechas(PROMO_WEB.desde, PROMO_WEB.hasta); }
 
 function leerPromoWeb(cfg) {
   const act = (cfg.promoWebActiva || '').toString().trim().toLowerCase();
@@ -1980,31 +2028,44 @@ function leerPromoWeb(cfg) {
   else if (act === 'true' || act === 'si') PROMO_WEB.activa = true;
   const pct = parseFloat(cfg.promoWebPct);
   if (pct > 0 && pct <= 70) PROMO_WEB.pct = pct;
+  if (cfg.promoWebDesde !== undefined) PROMO_WEB.desde = fechaCorta(cfg.promoWebDesde);
+  if (cfg.promoWebHasta !== undefined) PROMO_WEB.hasta = fechaCorta(cfg.promoWebHasta);
   pintarPromoWeb();
 }
 
 // Los avisos de "20% de descuento" siguen al porcentaje (o se esconden).
 function pintarPromoWeb() {
   document.querySelectorAll('[data-promo-pct]').forEach(el => { el.textContent = PROMO_WEB.pct + '%'; });
-  document.querySelectorAll('[data-promo-aviso]').forEach(el => { el.style.display = PROMO_WEB.activa ? '' : 'none'; });
+  document.querySelectorAll('[data-promo-aviso]').forEach(el => { el.style.display = promoVigente() ? '' : 'none'; });
   // La franja de arriba cambia el alto de la barra
   if (typeof medirNav === 'function') medirNav();
 }
 
+// Descuento por categoría (panel -> Promociones): { "Lociones": 30, ... }
+let DESC_CAT = {};
+
 // Todos los precios salen redondeados a lempiras, con o sin descuento.
+// Los descuentos no se suman. Durante el descuento web gana el mayor entre
+// el web y el de la categoría; los descuentos por producto (liquidación)
+// solo valen cuando no hay descuento web, como antes.
 function aplicarLiquidacion(p) {
   const base = getPrecioNum(p);
   if (!(base > 0)) return p;                   // "Consultar": no aplica
   p.precio = liqFormato(base, p.precio);
-  if (PROMO_WEB.activa) {
-    p.promoWeb       = true;
+  const pctCat = DESC_CAT[sinTildes(p.categoria || inferCat(p.nombre))] || 0;
+  if (promoVigente()) {
+    const usaCat = pctCat > PROMO_WEB.pct;
+    p.promoWeb       = !usaCat;
+    p.liquidacion    = usaCat;
+    p.descuentoTipo  = usaCat ? 'categoria' : 'web';
     p.precioOriginal = p.precio;
-    p.precio         = liqFormato(Math.round(base * (1 - PROMO_WEB.pct / 100)), p.precio);
-    p.descuentoPct   = PROMO_WEB.pct;
+    p.descuentoPct   = usaCat ? pctCat : PROMO_WEB.pct;
+    p.precio         = liqFormato(Math.round(base * (1 - p.descuentoPct / 100)), p.precio);
     return p;
   }
-  const pct = LIQ_MAP.get(liqKey(p.nombre));
+  const pct = Math.max(LIQ_MAP.get(liqKey(p.nombre)) || 0, pctCat);
   if (!pct) return p;
+  p.descuentoTipo = pctCat >= (LIQ_MAP.get(liqKey(p.nombre)) || 0) ? 'categoria' : 'producto';
   const nuevo = Math.round(base * (1 - pct / 100));
   p.liquidacion    = true;
   p.precioOriginal = p.precio;
@@ -2119,6 +2180,8 @@ function parseRows(data) {
     return obj;
   }).filter(p => !!p.nombre)).filter(p => {
     if ((p.oculto||'').toString().toUpperCase() === 'SI') return false;
+    // Categoría entera oculta desde el panel (Promociones -> Catálogo)
+    if (CATS_OCULTAS.has(sinTildes(p.categoria))) return false;
     const cant = parseFloat((p.cantidad||'').toString().trim());
     if (isNaN(cant) || cant < 1) return false;
     return true;
@@ -2232,7 +2295,8 @@ let carouselTimer = null;
 let carouselSlides = [];
 
 function buildCarousel(slides) {
-  carouselSlides = slides || [];
+  // Banners con fecha (panel): solo se muestran entre "desde" y "hasta"
+  carouselSlides = (slides || []).filter(s => enFechas(fechaCorta(s.desde), fechaCorta(s.hasta)));
   const track = document.getElementById('carouselTrack');
   const dots  = document.getElementById('carouselDots');
   const wrap  = document.getElementById('carouselWrap');
@@ -2537,6 +2601,256 @@ const _cachedCfg = cacheGet('gf_social_cfg') || {};
 window.GF_WA_COMMUNITY = (_cachedCfg.waCommunity || '').toString().trim();
 renderSocialBar(_cachedCfg);
 
+// ══ v9 · CONFIGURACIÓN DEL PANEL, NUEVOS, EVENTOS, CUPÓN Y PEDIDOS ══════
+// Va antes de que arranque la carga: parseRows y makeCardHTML ya lo usan.
+
+const CAT_NUEVOS = 'Recién llegados';       // filtro virtual del catálogo
+let CATS_OCULTAS = new Set();               // categorías (sin tildes) ocultas
+let DESTACADOS   = new Map();               // nombre -> posición
+const TIENDA_CFG = { showDesc: true, diasNuevo: 7, waMsgPedido: '' };
+
+function cfgBool(v, defecto) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  if (s === 'true' || s === 'si' || s === 'sí') return true;
+  if (s === 'false' || s === 'no') return false;
+  return defecto;
+}
+function cfgJSON(v, defecto) {
+  try { const s = String(v || '').trim(); return s ? JSON.parse(s) : defecto; } catch (e) { return defecto; }
+}
+
+// "Nuevo": marcado a mano (SI), apagado a mano (NO) o, si no dice nada,
+// lo que entró a la página en los últimos N días (columna ingreso_web).
+function esNuevo(p) {
+  const n = String(p.nuevo || '').trim().toUpperCase();
+  if (n === 'SI') return true;
+  if (n === 'NO') return false;
+  const f = fechaCorta(p.ingreso_web);
+  if (!f) return false;
+  const dias = (new Date(hoyHN()) - new Date(f)) / 86400000;
+  return dias >= 0 && dias < TIENDA_CFG.diasNuevo;
+}
+function esDestacado(p) { return DESTACADOS.has(liqKey(p.nombre)); }
+
+function textoWA(base, texto) {
+  const u = String(base).split('?')[0];
+  return texto ? u + '?text=' + encodeURIComponent(texto) : u;
+}
+
+// Aplica en la tienda lo que se configura en el panel (Apariencia, Info
+// Tienda y Promociones). Si un valor no está en la hoja, queda lo de siempre.
+function aplicarConfigTienda(cfg) {
+  cfg = cfg || {};
+  // Catálogo
+  TIENDA_CFG.showDesc = cfgBool(cfg.showDesc, true);
+  const dn = parseInt(cfg.diasNuevo, 10);
+  if (dn > 0 && dn <= 60) TIENDA_CFG.diasNuevo = dn;
+  TIENDA_CFG.waMsgPedido = (cfg.waMsgProduct || '').toString();
+  const cats = cfgJSON(cfg.descCategorias, {});
+  DESC_CAT = {};
+  Object.keys(cats || {}).forEach(k => {
+    const v = parseFloat(cats[k]);
+    if (v > 0 && v <= 70) DESC_CAT[sinTildes(fixCat(k))] = v;
+  });
+  CATS_OCULTAS = new Set((cfgJSON(cfg.categoriasOcultas, []) || []).map(c => sinTildes(fixCat(c))));
+  DESTACADOS = new Map((cfgJSON(cfg.destacados, []) || []).map((n, i) => [liqKey(n), i]));
+
+  const mostrar = (sel, si) => document.querySelectorAll(sel).forEach(el => { el.style.display = si ? '' : 'none'; });
+  mostrar('#coleccion .search-wrap', cfgBool(cfg.showSearch, true));
+  mostrar('#coleccion .filter-group:not(#subcatGroup)', cfgBool(cfg.showFilters, true));
+  mostrar('.footer-links', cfgBool(cfg.showFooterLinks, true));
+  // Vista del catálogo en el celular: una sola vez (después manda el cliente)
+  const vista = { '2': 'grid-2', '3': 'grid-3', 'lista': 'grid-list' }[String(cfg.defaultCols || '')];
+  if (vista && !TIENDA_CFG._vista && window.innerWidth < 900) { TIENDA_CFG._vista = true; setView(vista); }
+
+  // Colores: solo si son colores válidos
+  const hex = v => /^#[0-9a-f]{6}$/i.test(String(v || '').trim()) ? String(v).trim() : '';
+  const raiz = document.documentElement.style;
+  if (hex(cfg.colorGold)) raiz.setProperty('--gold', hex(cfg.colorGold));
+  if (hex(cfg.colorBg))   raiz.setProperty('--dark', hex(cfg.colorBg));
+  if (hex(cfg.colorText)) raiz.setProperty('--text', hex(cfg.colorText));
+
+  // Textos de portada y catálogo
+  const t = s => String(s || '').trim();
+  if (t(cfg.heroTitle)) {
+    const pal = t(cfg.heroTitle).split(/\s+/);
+    const h1 = document.querySelector('#heroMain h1');
+    if (h1) h1.innerHTML = pal.length > 1
+      ? _escHtml(pal.slice(0, -1).join(' ')) + '<br><span class="italic">' + _escHtml(pal[pal.length - 1]) + '</span>'
+      : _escHtml(pal[0]);
+  }
+  if (t(cfg.heroSub)) { const el = document.querySelector('#heroMain .hero-sub'); if (el) el.textContent = t(cfg.heroSub); }
+  if (t(cfg.heroBtnText)) {
+    const a = document.querySelector('#heroMain .hero-cta:not(.hero-cta-alt)');
+    const nodo = a && [...a.childNodes].reverse().find(n => n.nodeType === 3);
+    if (nodo) nodo.textContent = t(cfg.heroBtnText);
+  }
+  if (t(cfg.catalogTitle)) { const el = document.querySelector('#coleccion .section-title'); if (el) el.textContent = t(cfg.catalogTitle); }
+  if (t(cfg.storeName)) document.querySelectorAll('.footer-logo').forEach(el => { el.textContent = t(cfg.storeName); });
+  if (t(cfg.footerText)) {
+    const el = document.querySelector('.footer-copy');
+    if (el) el.textContent = t(cfg.footerText).replace(/\{a(ñ|n)o\}/gi, new Date().getFullYear());
+  }
+  const dir = t(cfg.storeAddress);
+  const dc = document.getElementById('contactDireccionCard');
+  if (dc) { dc.style.display = dir ? '' : 'none'; document.getElementById('contactDireccion').textContent = dir; }
+
+  // Mensaje de los botones generales de WhatsApp
+  if (t(cfg.waMsgGeneral)) {
+    document.querySelectorAll('a.nav-whatsapp, a.hero-cta-alt, a.drawer-wa, a.whatsapp-btn').forEach(a => {
+      a.href = textoWA(a.href, t(cfg.waMsgGeneral));
+    });
+  }
+
+  // Anuncio (Apariencia -> Anuncio / Banner)
+  let an = document.getElementById('anuncioTienda');
+  if (cfgBool(cfg.showBanner, false) && t(cfg.bannerText)) {
+    if (!an) {
+      an = document.createElement('p');
+      an.id = 'anuncioTienda';
+      const ctas = document.querySelector('#heroMain .hero-ctas');
+      if (ctas) ctas.parentNode.insertBefore(an, ctas);
+    }
+    an.className = 'anuncio-tienda anuncio-' + (['gold','green','red','blue'].includes(cfg.bannerColor) ? cfg.bannerColor : 'gold');
+    an.textContent = t(cfg.bannerText);
+  } else if (an) an.remove();
+
+  // Franja y condiciones del descuento web
+  const franja = document.getElementById('promoStripTxt');
+  if (franja && t(cfg.promoFranja)) franja.textContent = t(cfg.promoFranja).replace(/\{pct\}/gi, PROMO_WEB.pct + '%');
+  PROMO_TEXTO.condiciones = t(cfg.promoCondiciones);
+  // El campo de cupón solo aparece si hay cupones activos (lo marca el panel)
+  const cw = document.getElementById('cuponWrap');
+  if (cw) cw.style.display = cfgBool(cfg.cuponesActivos, false) || CUPON.codigo ? '' : 'none';
+}
+
+// Condiciones de la promo: si el panel tiene el texto, se muestra aquí;
+// si no, se pregunta por WhatsApp como antes.
+const PROMO_TEXTO = { condiciones: '' };
+function promoCondicionesAbrir() {
+  if (!PROMO_TEXTO.condiciones) return false;
+  let m = document.getElementById('promoModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'promoModal';
+    m.className = 'promo-modal';
+    m.innerHTML = '<div class="promo-modal-box" role="dialog" aria-modal="true" aria-labelledby="promoModalT">' +
+      '<button type="button" class="promo-modal-x" aria-label="Cerrar" onclick="document.getElementById(\'promoModal\').classList.remove(\'show\')">✕</button>' +
+      '<h3 id="promoModalT">Condiciones del descuento web</h3><div class="promo-modal-txt"></div>' +
+      '<button type="button" class="promo-modal-wa" onclick="promoPreguntarWA()">Preguntar por WhatsApp</button></div>';
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+    document.body.appendChild(m);
+  }
+  m.querySelector('.promo-modal-txt').textContent = PROMO_TEXTO.condiciones.replace(/\{pct\}/gi, PROMO_WEB.pct + '%');
+  m.classList.add('show');
+  return true;
+}
+
+// ── Eventos (búsquedas, carrito, visitas) para la analítica del panel ──
+// Se juntan y se mandan de a varios; al salir de la página se mandan con
+// sendBeacon. No llevan datos personales: solo un número de sesión al azar.
+const _eventos = [];
+let _sesion = '';
+try {
+  _sesion = sessionStorage.getItem('gf_ses') || '';
+  if (!_sesion) { _sesion = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('gf_ses', _sesion); _eventos.push({ t: 'visita', v: '', n: 0 }); }
+} catch (e) { _sesion = Math.random().toString(36).slice(2, 12); }
+
+function registrarEvento(t, v, n) {
+  if (/[?&]nostats\b/.test(location.search)) return;
+  _eventos.push({ t, v: String(v || '').slice(0, 80), n: n || 0 });
+  if (_eventos.length >= 20) enviarEventos();
+}
+function enviarEventos(alSalir) {
+  if (!_eventos.length || typeof WEB_APP_URL === 'undefined') return;
+  const cuerpo = JSON.stringify({ type: 'web_eventos', sesion: _sesion, eventos: _eventos.splice(0, 40) });
+  try {
+    if (alSalir && navigator.sendBeacon) { navigator.sendBeacon(WEB_APP_URL, new Blob([cuerpo], { type: 'text/plain' })); return; }
+    fetch(WEB_APP_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: cuerpo }).catch(() => {});
+  } catch (e) {}
+}
+setInterval(enviarEventos, 15000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviarEventos(true); });
+window.addEventListener('pagehide', () => enviarEventos(true));
+
+// La búsqueda se registra cuando el cliente deja de escribir (2 s), una vez
+// por término, con cuántos resultados dio (0 = algo que piden y no hay).
+let _busqTimer = null, _ultimaBusq = '';
+function registrarBusqueda(termino, resultados) {
+  clearTimeout(_busqTimer);
+  _busqTimer = setTimeout(() => {
+    const t = sinTildes(termino).trim();
+    if (t.length < 2 || t === _ultimaBusq) return;
+    _ultimaBusq = t;
+    registrarEvento('busqueda', t, resultados);
+  }, 2000);
+}
+
+// ── Cupón ────────────────────────────────────────────────────
+// Se valida en el Apps Script (los códigos no están en la página) y se
+// vuelve a validar cuando llega el pedido.
+const CUPON = { codigo: '', tipo: '', valor: 0, minimo: 0 };
+function cuponDescuento(total) {
+  if (!CUPON.codigo || !(total > 0)) { cuponPintar(0, total); return 0; }
+  let d = CUPON.tipo === 'monto' ? Math.min(CUPON.valor, total) : Math.round(total * Math.min(CUPON.valor, 90) / 100);
+  if (CUPON.minimo && total < CUPON.minimo) d = 0;
+  cuponPintar(d, total);
+  return d;
+}
+function cuponPintar(d, total) {
+  const ok = document.getElementById('cuponOk'), form = document.getElementById('cuponForm'), msg = document.getElementById('cuponMsg');
+  if (!ok || !form) return;
+  ok.style.display = CUPON.codigo ? 'flex' : 'none';
+  form.style.display = CUPON.codigo ? 'none' : 'flex';
+  if (CUPON.codigo) {
+    document.getElementById('cuponCodigo').textContent = CUPON.codigo;
+    document.getElementById('cuponVal').textContent = d > 0 ? '− L. ' + fmtL(d) : 'mínimo L. ' + fmtL(CUPON.minimo);
+    if (msg && CUPON.minimo && total < CUPON.minimo) { msg.textContent = 'Agrega L. ' + fmtL(CUPON.minimo - total) + ' más para usar este cupón.'; msg.className = 'cupon-msg'; }
+  }
+}
+async function cuponAplicar() {
+  const inp = document.getElementById('cuponInput'), btn = document.getElementById('cuponBtn'), msg = document.getElementById('cuponMsg');
+  const codigo = (inp.value || '').trim();
+  if (!codigo) { inp.focus(); return; }
+  btn.disabled = true; btn.textContent = '...'; msg.textContent = '';
+  const total = Object.values(_cart).reduce((a, v) => a + getPrecioNum(v.product) * v.qty, 0);
+  const r = await accApi({ type: 'cupon_validar', codigo, total });
+  btn.disabled = false; btn.textContent = 'Aplicar';
+  if (r && r.ok) {
+    Object.assign(CUPON, { codigo: r.codigo, tipo: r.tipo, valor: +r.valor || 0, minimo: +r.minimo || 0 });
+    msg.textContent = '¡Cupón aplicado!'; msg.className = 'cupon-msg ok';
+    try { sessionStorage.setItem('gf_cupon', JSON.stringify(CUPON)); } catch (e) {}
+  } else {
+    msg.textContent = (r && r.error) || 'No se pudo revisar el cupón. Intenta de nuevo.'; msg.className = 'cupon-msg error';
+  }
+  cartRender();
+}
+function cuponQuitar() {
+  Object.assign(CUPON, { codigo: '', tipo: '', valor: 0, minimo: 0 });
+  try { sessionStorage.removeItem('gf_cupon'); } catch (e) {}
+  const msg = document.getElementById('cuponMsg'); if (msg) msg.textContent = '';
+  cartRender();
+}
+try { const c = JSON.parse(sessionStorage.getItem('gf_cupon') || 'null'); if (c && c.codigo) Object.assign(CUPON, c); } catch (e) {}
+
+// ── Pedido enviado por WhatsApp → queda en el panel (Pedidos web) ──
+function registrarPedido(id, items, total, descCupon) {
+  if (typeof WEB_APP_URL === 'undefined') return;
+  const u = (typeof GF_USER !== 'undefined' && GF_USER) ? GF_USER : null;
+  const cuerpo = JSON.stringify({
+    type: 'pedido_web', id, cupon: CUPON.codigo || '',
+    telefono: u ? u.telefono : '', nombre: u ? u.nombre : '',
+    items: items.map(({ product: p, qty }) => ({ nombre: p.nombre, cantidad: qty, precio: getPrecioNum(p) }))
+  });
+  try {
+    if (navigator.sendBeacon && navigator.sendBeacon(WEB_APP_URL, new Blob([cuerpo], { type: 'text/plain' }))) return;
+    fetch(WEB_APP_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: cuerpo }).catch(() => {});
+  } catch (e) {}
+}
+
+// Lo guardado de la visita anterior se aplica de una vez (antes de leer la hoja)
+aplicarConfigTienda(cacheGet('gf_social_cfg') || {});
+
 // ── LOADER DE PÁGINA ──────────────────────────────────────────
 function hidePageLoader() {
   const pl = document.getElementById('pageLoader');
@@ -2630,6 +2944,7 @@ function cartAdd(key) {
   cartUpdateBadge();
   cartGuardar();
   cartShowToast(p.nombre);
+  registrarEvento("carrito", p.nombre);
 }
 
 function cartRemove(key) {
@@ -2706,10 +3021,12 @@ function cartRender() {
     const n = getPrecioNum(v.product);
     if (n > 0) {
       totalNum += n * v.qty; hasPrice = true;
-      totalReg += (v.product.promoWeb ? getPrecioNum({ precio: v.product.precioOriginal }) : n) * v.qty;
+      totalReg += (v.product.precioOriginal ? getPrecioNum({ precio: v.product.precioOriginal }) : n) * v.qty;
     }
   });
-  totalEl.textContent = hasPrice ? 'L. ' + fmtL(totalNum) : 'Consultar';
+  // Cupón sobre el total ya con descuentos (se recalcula si cambia el carrito)
+  const descCupon = cuponDescuento(totalNum);
+  totalEl.textContent = hasPrice ? 'L. ' + fmtL(totalNum - descCupon) : 'Consultar';
   const ahorroEl = document.getElementById('cartAhorro');
   if (ahorroEl) {
     const ahorro = Math.round((totalReg - totalNum) * 100) / 100;
@@ -2727,7 +3044,7 @@ function cartRender() {
       <div class="cart-item-body">
         ${p.categoria ? `<p class="cart-item-cat">${p.categoria}</p>` : ''}
         <p class="cart-item-name" title="${_escAttr(p.nombre)}">${p.nombre}</p>
-        <p class="cart-item-price">${p.promoWeb ? `<s>${p.precioOriginal}</s> ` : ''}${p.precio || 'Consultar'}</p>
+        <p class="cart-item-price">${p.precioOriginal ? `<s>${p.precioOriginal}</s> ` : ''}${p.precio || 'Consultar'}</p>
         <div class="cart-item-controls">
           <button class="qty-btn" onclick="cartChangeQty('${key}',-1)">−</button>
           <span class="qty-num">${qty}</span>
@@ -2753,25 +3070,34 @@ function sendCartToWhatsApp() {
   const items = Object.values(_cart);
   if (!items.length) return;
 
+  // Número corto para ubicar el pedido en el panel (Pedidos web)
+  const pedidoId = 'W' + Date.now().toString(36).slice(-5).toUpperCase();
   const hayPromo = items.some(v => v.product.promoWeb);
-  let lines = ['Hola Gaby\'s Fashion, quisiera preguntar por los siguientes productos:\n'];
-  if (hayPromo) lines.push(`*Pedido desde la página web* — Descuento web ${PROMO_WEB.pct}% aplicado\n`);
+  const intro = (TIENDA_CFG.waMsgPedido || '').trim() || 'Hola Gaby\'s Fashion, quisiera preguntar por los siguientes productos:';
+  let lines = [intro + '\n'];
+  lines.push(`*Pedido web ${pedidoId}*` + (hayPromo ? ` — Descuento web ${PROMO_WEB.pct}% aplicado` : '') + '\n');
   let total = 0;
   items.forEach(({product:p, qty}, i) => {
     lines.push(`${i+1}. *${p.nombre}*${qty > 1 ? ' (x'+qty+')' : ''}`);
     if (p.categoria)   lines.push(`   Categoría: ${p.categoria}`);
-    if (p.promoWeb)    lines.push(`   Precio regular: ${p.precioOriginal}`, `   Precio web (-${p.descuentoPct}%): ${p.precio}`);
+    if (p.precioOriginal) lines.push(`   Precio regular: ${p.precioOriginal}`, `   Precio ${p.promoWeb ? 'web' : 'con descuento'} (-${p.descuentoPct}%): ${p.precio}`);
     else if (p.precio) lines.push(`   Precio: ${p.precio}`);
     total += getPrecioNum(p) * qty;
     if (p.descripcion) lines.push(`   ${p.descripcion}`);
     if (p.imagen)      lines.push(`   Foto: ${p.imagen}`);
     lines.push('');
   });
-  if (total > 0) lines.push(`*Total estimado: L. ${fmtL(total)}*\n`);
+  const descCupon = cuponDescuento(total);
+  if (descCupon > 0) lines.push(`Cupón *${CUPON.codigo}*: − L. ${fmtL(descCupon)}`);
+  if (total > 0) lines.push(`*Total estimado: L. ${fmtL(total - descCupon)}*\n`);
   lines.push('¿Me pueden dar más información? Gracias.');
 
   const text = lines.join('\n');
   window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(text), '_blank');
+
+  // Queda registrado para el panel (Pedidos web). Si falla, el cliente ya
+  // está en WhatsApp: no se le muestra nada.
+  registrarPedido(pedidoId, items, total, descCupon);
 }
 </script>
 <!-- ── POPUP CLIENTES ── -->
@@ -3860,6 +4186,10 @@ if (!accAbrirDesdeEnlace()) showCommunityPopup();
 <script>
 // "Condiciones" abre WhatsApp con la pregunta ya escrita
 function promoAbrir() {
+  if (promoCondicionesAbrir()) return;   // texto del panel, si lo hay
+  promoPreguntarWA();
+}
+function promoPreguntarWA() {
   const texto = 'Hola Gaby\'s Fashion, quisiera conocer las condiciones del descuento web del ' + PROMO_WEB.pct + '%.';
   window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
 }
@@ -4238,5 +4568,33 @@ footer { border-top: 1px solid rgba(201,168,76,0.1); }
 }
 </style>
 
+<style>
+/* ══ v9 · cupón, anuncio, condiciones y destacados ══════════════════════ */
+.product-badge.badge-destacado { background: rgba(14,14,14,0.78); color: var(--gold-light); border: 1px solid rgba(201,168,76,0.55); }
+.anuncio-tienda { margin: 0 auto 1.4rem; max-width: 34rem; padding: 0.7rem 1.1rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700; line-height: 1.45; text-align: center; border: 1px solid; }
+.anuncio-gold  { color: var(--gold-light); background: rgba(201,168,76,0.12); border-color: rgba(201,168,76,0.4); }
+.anuncio-green { color: #7fd8a6; background: rgba(76,175,122,0.12); border-color: rgba(76,175,122,0.4); }
+.anuncio-red   { color: #ff8f8a; background: rgba(216,84,79,0.14); border-color: rgba(216,84,79,0.45); }
+.anuncio-blue  { color: #8fc1ff; background: rgba(66,133,244,0.13); border-color: rgba(66,133,244,0.4); }
+.cupon-wrap { display: flex; flex-direction: column; gap: 0.35rem; width: 100%; }
+.cupon-row { display: flex; gap: 0.45rem; }
+.cupon-input { flex: 1; min-width: 0; background: var(--dark-3); border: 1px solid rgba(201,168,76,0.25); color: var(--text); border-radius: 10px; padding: 0.55rem 0.75rem; font-size: 0.8rem; text-transform: uppercase; font-family: inherit; }
+.cupon-input::placeholder { text-transform: none; color: var(--text-dim); }
+.cupon-input:focus { outline: none; border-color: var(--gold); }
+.cupon-btn { background: transparent; border: 1px solid rgba(201,168,76,0.45); color: var(--gold); border-radius: 10px; padding: 0 0.9rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; cursor: pointer; font-family: inherit; }
+.cupon-btn:disabled { opacity: 0.5; cursor: wait; }
+.cupon-quitar { background: none; border: none; color: var(--text-dim); font-size: 0.68rem; text-decoration: underline; cursor: pointer; padding: 0 0.2rem; font-family: inherit; }
+.cupon-msg { font-size: 0.7rem; color: var(--text-muted); min-height: 0; margin: 0; }
+.cupon-msg:empty { display: none; }
+.cupon-msg.ok { color: #7fd8a6; }
+.cupon-msg.error { color: #ff8f8a; }
+.promo-modal { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; padding: 1.2rem; }
+.promo-modal.show { display: flex; }
+.promo-modal-box { position: relative; background: #1b1b1b; border: 1px solid rgba(201,168,76,0.3); border-radius: 16px; max-width: 30rem; width: 100%; max-height: 80vh; overflow: auto; padding: 1.6rem 1.4rem 1.3rem; }
+.promo-modal-box h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--gold-light); margin: 0 0 0.9rem; padding-right: 1.5rem; }
+.promo-modal-txt { font-size: 0.86rem; line-height: 1.65; color: var(--text); white-space: pre-line; }
+.promo-modal-x { position: absolute; top: 0.8rem; right: 0.9rem; background: none; border: none; color: var(--text-muted); font-size: 1rem; cursor: pointer; }
+.promo-modal-wa { margin-top: 1.2rem; width: 100%; background: transparent; border: 1px solid rgba(37,211,102,0.45); color: #5fe08f; border-radius: 999px; padding: 0.65rem; font-weight: 700; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+</style>
 </body>
 </html>
