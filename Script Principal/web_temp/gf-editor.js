@@ -27,7 +27,7 @@ const TAMANOS = [
   { id: 'banner', n: 'Banner de la página', w: 1920, h: 700 }
 ];
 // Propiedades propias que se guardan con cada capa
-const PROPS = ['gfName', 'gfRole', 'gfFx', 'gfCrop', 'gfClip', 'gfGrad', 'gfLocked', 'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls', 'crossOrigin'];
+const PROPS = ['gfName', 'gfRole', 'gfFx', 'gfCrop', 'gfClip', 'gfGrad', 'gfLocked', 'gfSrcOrig', 'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls', 'crossOrigin'];
 
 let cv = null;              // fabric.Canvas
 let W = 1080, H = 1080, Z = 0.5;
@@ -884,6 +884,11 @@ function pintarProps() {
     const fx = o.gfFx || {}, cr = o.gfCrop || {}, cl = o.gfClip || { forma: 'ninguno' };
     h += `<div class="ged-grp"><span>Foto</span>
       <div class="ged-btns"><button onclick="GFED.voltear('flipX')">⇋ Voltear</button><button onclick="GFED.voltear('flipY')">⇅ Voltear</button><button onclick="GFED.reemplazarFoto()">Cambiar foto</button></div>
+      <div class="ged-fondoia">
+        <button class="prim" onclick="GFED.quitarFondoIA()">✨ Quitar fondo (IA)</button>
+        <button onclick="GFED.retocarFondo()">🖌 Retocar fondo</button>
+        ${o.gfSrcOrig ? '<button class="ged-link" onclick="GFED.restaurarOriginal()">Volver a la foto original</button>' : ''}
+      </div>
       ${rango('Quitar fondo blanco', "GFED.setFx.bind(null,'quitar')", fx.quitar || 0, 0, 0.5, 0.01)}
       ${colorCtl('Color a quitar', '', fx.quitarColor || '#FFFFFF', "GFED.setFx('quitarColor', ")}
       ${rango('Brillo', "GFED.setFx.bind(null,'brillo')", fx.brillo || 0, -0.6, 0.6, 0.02)}
@@ -927,6 +932,233 @@ function reemplazarFoto() {
   };
   inp.click();
 }
+
+// ── Quitar fondo ──────────────────────────────────────────────
+// IA: modelo ormbg (Apache 2.0) con Transformers.js, corre en el navegador;
+// la foto no sale del equipo. El modelo (44 MB) se baja una vez y queda en
+// la caché del navegador. Retoque manual: pincel borrar/restaurar y varita.
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+const MODELO_FONDO = 'onnx-community/ormbg-ONNX';
+let quitaFondo = null;
+async function cargarQuitaFondo() {
+  if (quitaFondo) return quitaFondo;
+  aviso('Preparando la herramienta…', 'loading');
+  const tf = await import(TRANSFORMERS_URL);
+  const vistos = {};
+  quitaFondo = await tf.pipeline('background-removal', MODELO_FONDO, {
+    dtype: 'q8', device: 'wasm',
+    progress_callback: p => {
+      if (p.status !== 'progress' || !p.total) return;
+      vistos[p.file] = [p.loaded, p.total];
+      const l = Object.values(vistos).reduce((a, x) => a + x[0], 0), t = Object.values(vistos).reduce((a, x) => a + x[1], 0);
+      if (t > 2e6) aviso(`Descargando la herramienta de IA: ${Math.round(l / t * 100)}% (solo la primera vez en este equipo)`, 'loading');
+    }
+  });
+  quitaFondo._tf = tf;
+  return quitaFondo;
+}
+// Lienzo con la foto en su resolución original (máx. 1600 px de lado)
+function lienzoDe(el, max) {
+  const w0 = el.naturalWidth || el.width, h0 = el.naturalHeight || el.height;
+  const k = Math.min(1, (max || 1600) / Math.max(w0, h0));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+  return c;
+}
+function cargarImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error('no se pudo leer la foto')); i.src = src; });
+}
+// Pone una nueva versión de la foto conservando tamaño en pantalla, centro,
+// recorte, forma y filtros.
+function reemplazarElemento(o, url) {
+  return new Promise(res => {
+    const el = o._originalElement || o.getElement();
+    const anchoVisible = (el.naturalWidth || el.width) * o.scaleX;
+    const centro = o.getCenterPoint();
+    o.setSrc(url, () => {
+      const e2 = o._originalElement || o.getElement(), ow = e2.naturalWidth || e2.width, oh = e2.naturalHeight || e2.height;
+      const c = Object.assign({ l: 0, r: 0, t: 0, b: 0 }, o.gfCrop || {});
+      const k = anchoVisible / ow;
+      o.set({ scaleX: k * Math.sign(o.scaleX || 1), scaleY: k, cropX: c.l * ow, cropY: c.t * oh, width: ow * (1 - c.l - c.r), height: oh * (1 - c.t - c.b) });
+      aplicarClip(o);
+      if (o.gfFx) filtros(o);
+      o.setPositionByOrigin(centro, 'center', 'center'); o.setCoords();
+      cv.requestRenderAll(); snapDeb(); pintarProps(); res();
+    }, { crossOrigin: 'anonymous' });
+  });
+}
+function fotoOriginal(o) {
+  if (!o.gfSrcOrig) o.gfSrcOrig = o.getSrc();
+  return o.gfSrcOrig;
+}
+async function quitarFondoIA() {
+  const o = activo(); if (!o || o.type !== 'image') { aviso('Elegí una foto primero.', 'error'); return; }
+  try {
+    const seg = await cargarQuitaFondo();
+    aviso('Quitando el fondo… (puede tardar unos segundos)', 'loading');
+    const orig = await cargarImg(fotoOriginal(o));
+    const c = lienzoDe(orig, 1600);
+    const salida = await seg(seg._tf.RawImage.fromCanvas(c));
+    const r = Array.isArray(salida) ? salida[0] : salida;
+    const lc = r.toCanvas();
+    // El resultado puede venir a otro tamaño: se lleva al de la foto
+    const fin = document.createElement('canvas'); fin.width = c.width; fin.height = c.height;
+    fin.getContext('2d').drawImage(lc, 0, 0, c.width, c.height);
+    await reemplazarElemento(o, fin.toDataURL('image/png'));
+    aviso('Fondo quitado. Si quedó algún borde, usá "Retocar fondo".');
+  } catch (e) {
+    console.error(e);
+    aviso('No se pudo quitar el fondo: ' + (e.message || e) + '. Probá de nuevo o usá "Retocar fondo".', 'error');
+  }
+}
+async function restaurarOriginal() {
+  const o = activo(); if (!o || o.type !== 'image' || !o.gfSrcOrig) return;
+  await reemplazarElemento(o, o.gfSrcOrig);
+  aviso('Foto original restaurada.');
+}
+
+// Ventana de retoque: máscara = canal alfa (blanco opaco = se ve)
+let RT = null;
+async function retocarFondo() {
+  const o = activo(); if (!o || o.type !== 'image') { aviso('Elegí una foto primero.', 'error'); return; }
+  let orig, actual;
+  try { orig = await cargarImg(fotoOriginal(o)); actual = o._originalElement || o.getElement(); }
+  catch (e) { aviso('No se pudo abrir la foto para retocar.', 'error'); return; }
+  const base = lienzoDe(orig, 1600), W2 = base.width, H2 = base.height;
+  const mask = document.createElement('canvas'); mask.width = W2; mask.height = H2;
+  mask.getContext('2d').drawImage(actual, 0, 0, W2, H2);
+  RT = { o, base, mask, W2, H2, modo: 'borrar', tam: Math.round(Math.max(W2, H2) * 0.04), dureza: 0.7, tol: 30, vista: 'cuadros', pila: [], pintando: false, ult: null, cursor: null,
+         px: base.getContext('2d').getImageData(0, 0, W2, H2).data };
+  const m = document.createElement('div'); m.id = 'gedRet'; m.className = 'ged-ret';
+  m.innerHTML = `<div class="ged-rbar">
+      <b>Retocar fondo</b>
+      <div class="ged-btns" id="rtModos">
+        <button data-m="borrar" title="Pincel que borra">🧽 Borrar</button>
+        <button data-m="restaurar" title="Pincel que devuelve la foto original">🖌 Restaurar</button>
+        <button data-m="varita" title="Toca un color: borra lo parecido que esté pegado">🪄 Varita</button>
+      </div>
+      <label>Pincel <input type="range" id="rtTam" min="2" max="${Math.round(Math.max(W2, H2) * 0.2)}" value="${RT.tam}"></label>
+      <label>Dureza <input type="range" id="rtDur" min="0" max="1" step="0.05" value="${RT.dureza}"></label>
+      <label>Tolerancia varita <input type="range" id="rtTol" min="2" max="120" value="${RT.tol}"></label>
+      <select id="rtVista"><option value="cuadros">Ver sobre cuadros</option><option value="blanco">Ver sobre blanco</option><option value="negro">Ver sobre negro</option><option value="rojo">Ver sobre rojo</option></select>
+      <div class="ged-sp"></div>
+      <button id="rtIA">✨ IA de nuevo</button><button id="rtTodo" title="Volver a la foto completa">Todo visible</button>
+      <button id="rtDeshacer">↶ Deshacer</button><button id="rtCancelar">Cancelar</button><button id="rtAplicar" class="prim">Aplicar</button>
+    </div>
+    <div class="ged-rstage" id="rtStage"><canvas id="rtVis"></canvas></div>
+    <div class="ged-rayuda">Arrastrá sobre la foto para borrar o restaurar. Ctrl+Z deshace. La rueda del mouse cambia el tamaño del pincel.</div>`;
+  $('gfEd').appendChild(m);
+  const vis = $('rtVis');
+  const st = $('rtStage');
+  const z = Math.min((st.clientWidth - 30) / W2, (st.clientHeight - 30) / H2, 2);
+  vis.width = Math.round(W2 * z); vis.height = Math.round(H2 * z); RT.z = z; RT.vis = vis;
+  const modo = mm => { RT.modo = mm; m.querySelectorAll('#rtModos button').forEach(b => b.classList.toggle('on', b.dataset.m === mm)); vis.style.cursor = mm === 'varita' ? 'crosshair' : 'none'; };
+  modo('borrar');
+  m.querySelectorAll('#rtModos button').forEach(b => b.onclick = () => modo(b.dataset.m));
+  $('rtTam').oninput = e => { RT.tam = +e.target.value; pintarRet(); };
+  $('rtDur').oninput = e => { RT.dureza = +e.target.value; };
+  $('rtTol').oninput = e => { RT.tol = +e.target.value; };
+  $('rtVista').onchange = e => { RT.vista = e.target.value; pintarRet(); };
+  $('rtDeshacer').onclick = deshacerRet;
+  $('rtCancelar').onclick = cerrarRet;
+  $('rtTodo').onclick = () => { guardarPaso(); const g = RT.mask.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, W2, H2); pintarRet(); };
+  $('rtAplicar').onclick = aplicarRet;
+  $('rtIA').onclick = async () => {
+    try {
+      const seg = await cargarQuitaFondo(); aviso('Quitando el fondo…', 'loading');
+      const r = await seg(seg._tf.RawImage.fromCanvas(RT.base)); const lc = (Array.isArray(r) ? r[0] : r).toCanvas();
+      guardarPaso();
+      const g = RT.mask.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(lc, 0, 0, W2, H2); g.globalCompositeOperation = 'source-over';
+      pintarRet(); aviso('Listo: retocá los bordes con el pincel si hace falta.');
+    } catch (e) { aviso('No se pudo usar la IA: ' + (e.message || e), 'error'); }
+  };
+  const pos = e => { const r = vis.getBoundingClientRect(); return { x: (e.clientX - r.left) / RT.z, y: (e.clientY - r.top) / RT.z }; };
+  vis.onpointerdown = e => {
+    vis.setPointerCapture(e.pointerId);
+    const p = pos(e); guardarPaso();
+    if (RT.modo === 'varita') { varita(p.x, p.y); pintarRet(); return; }
+    RT.pintando = true; RT.ult = p; pincel(p, p); pintarRet();
+  };
+  vis.onpointermove = e => {
+    const p = pos(e); RT.cursor = p;
+    if (RT.pintando) { pincel(RT.ult, p); RT.ult = p; }
+    pintarRet();
+  };
+  vis.onpointerup = vis.onpointercancel = () => { RT.pintando = false; };
+  vis.onpointerleave = () => { RT.cursor = null; pintarRet(); };
+  vis.onwheel = e => { e.preventDefault(); RT.tam = Math.max(2, Math.round(RT.tam * (e.deltaY < 0 ? 1.15 : 0.87))); $('rtTam').value = RT.tam; pintarRet(); };
+  pintarRet();
+}
+function guardarPaso() {
+  RT.pila.push(RT.mask.getContext('2d').getImageData(0, 0, RT.W2, RT.H2));
+  if (RT.pila.length > 20) RT.pila.shift();
+}
+function deshacerRet() { if (!RT || !RT.pila.length) return; RT.mask.getContext('2d').putImageData(RT.pila.pop(), 0, 0); pintarRet(); }
+function pincel(a, b) {
+  const g = RT.mask.getContext('2d'), r = RT.tam / 2;
+  g.globalCompositeOperation = RT.modo === 'borrar' ? 'destination-out' : 'source-over';
+  const d = Math.hypot(b.x - a.x, b.y - a.y), paso = Math.max(1, r / 4), n = Math.max(1, Math.ceil(d / paso));
+  for (let i = 0; i <= n; i++) {
+    const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
+    const gr = g.createRadialGradient(x, y, r * RT.dureza * 0.98, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+// Varita: borra los píxeles parecidos al tocado que estén conectados
+function varita(x0, y0) {
+  const { W2, H2, px } = RT; x0 = Math.floor(x0); y0 = Math.floor(y0);
+  if (x0 < 0 || y0 < 0 || x0 >= W2 || y0 >= H2) return;
+  const g = RT.mask.getContext('2d'), md = g.getImageData(0, 0, W2, H2), a = md.data;
+  const i0 = (y0 * W2 + x0) * 4, r0 = px[i0], g0 = px[i0 + 1], b0 = px[i0 + 2];
+  const tol = RT.tol * RT.tol * 3, visto = new Uint8Array(W2 * H2), pila = [y0 * W2 + x0];
+  let n = 0;
+  while (pila.length) {
+    const k = pila.pop(); if (visto[k]) continue; visto[k] = 1;
+    const j = k * 4, dr = px[j] - r0, dg = px[j + 1] - g0, db = px[j + 2] - b0;
+    if (dr * dr + dg * dg + db * db > tol) continue;
+    a[j + 3] = 0; n++;
+    const x = k % W2, y = (k - x) / W2;
+    if (x > 0) pila.push(k - 1); if (x < W2 - 1) pila.push(k + 1);
+    if (y > 0) pila.push(k - W2); if (y < H2 - 1) pila.push(k + W2);
+  }
+  g.putImageData(md, 0, 0);
+  if (!n) aviso('No había nada parecido para borrar ahí.', 'error');
+}
+let tmpRet = null;
+function compuesto() {
+  // foto original recortada por la máscara
+  if (!tmpRet) tmpRet = document.createElement('canvas');
+  tmpRet.width = RT.W2; tmpRet.height = RT.H2;
+  const t = tmpRet.getContext('2d');
+  t.globalCompositeOperation = 'source-over'; t.drawImage(RT.base, 0, 0);
+  t.globalCompositeOperation = 'destination-in'; t.drawImage(RT.mask, 0, 0);
+  t.globalCompositeOperation = 'source-over';
+  return tmpRet;
+}
+function pintarRet() {
+  if (!RT) return;
+  const v = RT.vis, g = v.getContext('2d');
+  g.clearRect(0, 0, v.width, v.height);
+  if (RT.vista === 'cuadros') { const s = 12; for (let y = 0; y < v.height; y += s) for (let x = 0; x < v.width; x += s) { g.fillStyle = ((x + y) / s) % 2 ? '#d9d9d9' : '#ffffff'; g.fillRect(x, y, s, s); } }
+  else { g.fillStyle = { blanco: '#ffffff', negro: '#000000', rojo: '#D8544F' }[RT.vista]; g.fillRect(0, 0, v.width, v.height); }
+  // lo borrado se ve tenue para saber qué se puede restaurar
+  if (RT.modo === 'restaurar') { g.globalAlpha = 0.18; g.drawImage(RT.base, 0, 0, v.width, v.height); g.globalAlpha = 1; }
+  g.drawImage(compuesto(), 0, 0, v.width, v.height);
+  if (RT.cursor && RT.modo !== 'varita') {
+    g.beginPath(); g.arc(RT.cursor.x * RT.z, RT.cursor.y * RT.z, RT.tam / 2 * RT.z, 0, Math.PI * 2);
+    g.strokeStyle = '#000'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
+  }
+}
+async function aplicarRet() {
+  const o = RT.o, url = compuesto().toDataURL('image/png');
+  cerrarRet();
+  await reemplazarElemento(o, url);
+  aviso('Retoque aplicado.');
+}
+function cerrarRet() { const m = $('gedRet'); if (m) m.remove(); RT = null; }
 
 // ── Panel lateral (pestanas) ──────────────────────────────────
 let resultados = [];
@@ -1061,6 +1293,7 @@ function construirUI() {
 }
 function teclas(e) {
   if (!abierto || !cv) return;
+  if (RT) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacerRet(); } else if (e.key === 'Escape') cerrarRet(); return; }
   if (e.target.matches('input, textarea, select') || (activo() && activo().isEditing)) return;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? rehacer() : deshacer(); }
@@ -1119,7 +1352,7 @@ const API = {
   nuevoTam: i => nuevoDiseno(TAMANOS[i]),
   aplicarPlantilla, setProp, setGrad, setGradVal, setFondo, fondoAng: v => setFondo('grad', { ang: v }), fondoC1: v => setFondo('grad', { c1: v }), fondoC2: v => setFondo('grad', { c2: v }), cambiarTamano,
   setFx, setRecorte, setClip, alinear, orden, duplicar, borrar, agrupar, desagrupar, voltear, sombraDist, reemplazarFoto, pintarProps,
-  elegirCapa, capaVer, capaBloq,
+  elegirCapa, capaVer, capaBloq, quitarFondoIA, retocarFondo, restaurarOriginal,
   agregarTexto: k => agregar(TEXTOS[k]()), agregarForma: k => agregar(FORMAS[k]()), subirImagenes,
   buscar, elegir, quitarElegido, setPctPromo, agregarProducto,
   _exportable: () => { try { return cv.toDataURL({ format: 'jpeg', multiplier: 0.2 }).length > 100; } catch (e) { return e.message; } },
@@ -1237,6 +1470,19 @@ const CSS = `
 .ged-toast.on{opacity:1;transform:translate(-50%,0)}
 .ged-toast.error{border-color:#D8544F;color:#ffb3af}
 .ged-toast.loading{border-color:#9A8E7A}
+.ged-fondoia{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .3rem}
+.ged-fondoia button{padding:.45rem .65rem;border-radius:6px;font-size:.74rem;background:#1f1f1f;border:1px solid rgba(201,168,76,.4);color:#F0EAD6}
+.ged-fondoia button.prim{background:#C9A84C;color:#0A0A0A;border-color:#C9A84C}
+.ged-ret{position:absolute;inset:0;z-index:7;background:#0b0b0b;display:flex;flex-direction:column}
+.ged-rbar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .8rem;padding:.6rem .8rem;background:#141414;border-bottom:1px solid rgba(201,168,76,.2);font-size:.72rem;color:#9A8E7A}
+.ged-rbar b{font-family:'Cormorant Garamond',serif;color:#C9A84C;font-size:1.15rem;font-weight:500}
+.ged-rbar label{display:flex;align-items:center;gap:.35rem}
+.ged-rbar input[type=range]{width:90px;accent-color:#C9A84C}
+.ged-rbar select,.ged-rbar>button{background:#1f1f1f;border:1px solid rgba(255,255,255,.1);color:#F0EAD6;padding:.38rem .6rem;border-radius:6px;font-size:.72rem}
+.ged-rbar>button.prim{background:#C9A84C;color:#0A0A0A;border-color:#C9A84C;font-weight:600}
+.ged-rstage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+.ged-rstage canvas{box-shadow:0 8px 30px rgba(0,0,0,.6);touch-action:none}
+.ged-rayuda{font-size:.66rem;color:#7a7060;text-align:center;padding:.4rem}
 @media (max-width:900px){
   .ged-body{grid-template-columns:56px 1fr}
   .ged-side,.ged-right{position:absolute;top:0;bottom:0;z-index:3;width:min(300px,85vw);display:none;box-shadow:0 0 30px rgba(0,0,0,.6)}
