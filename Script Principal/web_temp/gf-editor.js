@@ -27,7 +27,7 @@ const TAMANOS = [
   { id: 'banner', n: 'Banner de la página', w: 1920, h: 700 }
 ];
 // Propiedades propias que se guardan con cada capa
-const PROPS = ['gfName', 'gfRole', 'gfFx', 'gfCrop', 'gfClip', 'gfGrad', 'gfLocked', 'gfSrcOrig', 'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls', 'crossOrigin'];
+const PROPS = ['gfName', 'gfRole', 'gfFx', 'gfCrop', 'gfClip', 'gfGrad', 'gfLocked', 'gfSrcOrig', 'gfRol', 'gfRolS', 'gfGradRol', 'gfRecorte', 'selectable', 'evented', 'lockMovementX', 'lockMovementY', 'lockScalingX', 'lockScalingY', 'lockRotation', 'hasControls', 'crossOrigin'];
 
 let cv = null;              // fabric.Canvas
 let W = 1080, H = 1080, Z = 0.5;
@@ -60,16 +60,20 @@ const DB = {
   abrir() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('gf-editor', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('disenos', { keyPath: 'id' });
+      const r = indexedDB.open('gf-editor', 2);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('disenos')) db.createObjectStore('disenos', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('recortes')) db.createObjectStore('recortes');
+      };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
     });
   },
-  async tx(modo, fn) {
+  async tx(modo, fn, almacen) {
     const db = await this.abrir();
     return new Promise((res, rej) => {
-      const t = db.transaction('disenos', modo), req = fn(t.objectStore('disenos'));
+      const al = almacen || 'disenos', t = db.transaction(al, modo), req = fn(t.objectStore(al));
       t.oncomplete = () => res(req && req.result);
       t.onerror = () => rej(t.error);
     });
@@ -77,7 +81,10 @@ const DB = {
   todos() { return this.tx('readonly', s => s.getAll()); },
   uno(id) { return this.tx('readonly', s => s.get(id)); },
   guardar(d) { return this.tx('readwrite', s => s.put(d)); },
-  borrar(id) { return this.tx('readwrite', s => s.delete(id)); }
+  borrar(id) { return this.tx('readwrite', s => s.delete(id)); },
+  // Fotos de productos ya recortadas por la IA (para no repetir el trabajo)
+  recorte(url) { return this.tx('readonly', s => s.get(url), 'recortes'); },
+  guardarRecorte(url, d) { return this.tx('readwrite', s => s.put(d, url), 'recortes'); }
 };
 
 // ── Carga de librerias y fuentes ──────────────────────────────
@@ -97,7 +104,7 @@ function cargarFuentes() {
     l.rel = 'stylesheet'; l.href = FUENTES_CSS; l.setAttribute('data-gfed-fuentes', '1');
     document.head.appendChild(l);
   }
-  const todas = Promise.all(FUENTES.flatMap(f => [document.fonts.load(`400 40px "${f}"`), document.fonts.load(`700 40px "${f}"`)])).catch(() => {});
+  const todas = Promise.all(FUENTES.flatMap(f => [400, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 40px "${f}"`)))).catch(() => {});
   // Si alguna fuente llegó tarde, los textos se vuelven a medir con la buena
   todas.then(() => {
     if (!cv || !window.fabric) return;
@@ -375,14 +382,14 @@ async function aplicarPlantilla(id) {
   cerrarCajonMovil();
   aviso('Armando la plantilla…', 'loading');
   await cargarFuentes();
-  const capas = await construirPlantilla(id);
+  const capas = ESTILOS.some(e => e.id === id) ? await construirEstilo(id) : await construirPlantilla(id);
   cargando = true;
   cv.clear(); cv.backgroundColor = '#FFFFFF';
   capas.forEach(o => cv.add(o));
   cargando = false;
   aplicarBloqueos();
   cv.discardActiveObject(); cv.requestRenderAll();
-  if (D && (!D.nombre || /^Diseño/.test(D.nombre))) { D.nombre = (PLANTILLAS.find(x => x.id === id) || {}).n + (elegidos[0] ? ' · ' + elegidos[0].nombre.slice(0, 30) : ''); $('gedNombre').value = D.nombre; }
+  if (D && (!D.nombre || /^Diseño/.test(D.nombre))) { D.nombre = (PLANTILLAS.concat(ESTILOS).find(x => x.id === id) || {}).n + (elegidos[0] ? ' · ' + elegidos[0].nombre.slice(0, 30) : ''); $('gedNombre').value = D.nombre; }
   snap(true);
   const faltan = capas.filter(o => o.gfName === 'Aviso foto').length;
   aviso(faltan ? `Listo. ${faltan} foto(s) no se pudieron traer: subilas desde Imágenes.` : 'Plantilla lista: tocá cualquier texto o foto para editarlo.', faltan ? 'error' : 'success');
@@ -1160,6 +1167,563 @@ async function aplicarRet() {
 }
 function cerrarRet() { const m = $('gedRet'); if (m) m.remove(); RT = null; }
 
+// ── ESTILOS PARA REDES ────────────────────────────────────────
+// Plantillas al estilo de posts de producto profesionales: fondo de color
+// o degradado, producto recortado con sombra de piso, títulos grandes,
+// sellos de descuento, puntos y bandas, botón y barra de contacto.
+// Cada color guarda su "rol" (fondo, acento, texto...) para que el tema
+// se pueda cambiar después con un clic sin rehacer el diseño.
+const TEMAS = {
+  dorado:  { n: 'Dorado',      bg1: '#1A1610', bg2: '#050505', fuerte: '#A8862F', fuerte2: '#C9A84C', acento: '#C9A84C', acento2: '#E8CC7A', texto: '#F5EEDC', textoSec: '#A89A80', sobreAcento: '#0A0A0A', tarjeta: '#FFFFFF', sobreTarjeta: '#1A1A1A', claro: '#F7F2E8', oscuro: '#0A0A0A', sobreOscuro: '#F5EEDC' },
+  verde:   { n: 'Verde natural', bg1: '#5E7E36', bg2: '#3B5620', fuerte: '#4A6B27', fuerte2: '#8DB04F', acento: '#FFFFFF', acento2: '#B7D27A', texto: '#FFFFFF', textoSec: '#DCE8C6', sobreAcento: '#34501C', tarjeta: '#FFFFFF', sobreTarjeta: '#26391A', claro: '#EEF3E5', oscuro: '#23361A', sobreOscuro: '#FFFFFF' },
+  rojo:    { n: 'Rojo pasión', bg1: '#E5473C', bg2: '#B3231B', fuerte: '#D7322A', fuerte2: '#F28C28', acento: '#FFD43B', acento2: '#FF9A8F', texto: '#FFFFFF', textoSec: '#FFE0DC', sobreAcento: '#3A0D0A', tarjeta: '#FFFFFF', sobreTarjeta: '#3A0D0A', claro: '#FDEDEB', oscuro: '#2B0B08', sobreOscuro: '#FFFFFF' },
+  azul:    { n: 'Azul tech',   bg1: '#1D46B8', bg2: '#0A1F5C', fuerte: '#1D46B8', fuerte2: '#3B8DE8', acento: '#6CB8FF', acento2: '#FFFFFF', texto: '#FFFFFF', textoSec: '#C9DBFF', sobreAcento: '#0A1F5C', tarjeta: '#FFFFFF', sobreTarjeta: '#0A1F5C', claro: '#EAF1FF', oscuro: '#0A1A4F', sobreOscuro: '#FFFFFF' },
+  durazno: { n: 'Durazno',     bg1: '#FBE3D5', bg2: '#F4C7B0', fuerte: '#C27A3E', fuerte2: '#E9A27B', acento: '#C27A3E', acento2: '#E9A27B', texto: '#6E4122', textoSec: '#A5846C', sobreAcento: '#FFFFFF', tarjeta: '#FFFFFF', sobreTarjeta: '#5A3A22', claro: '#FFF5EE', oscuro: '#2A2523', sobreOscuro: '#FFFFFF' },
+  rosa:    { n: 'Rosa',        bg1: '#FFE3EC', bg2: '#F7B9CE', fuerte: '#E0356E', fuerte2: '#F68FB2', acento: '#E0356E', acento2: '#F68FB2', texto: '#6B1E3B', textoSec: '#A0687E', sobreAcento: '#FFFFFF', tarjeta: '#FFFFFF', sobreTarjeta: '#4A1A2C', claro: '#FFF4F8', oscuro: '#3A1424', sobreOscuro: '#FFFFFF' },
+  morado:  { n: 'Morado',      bg1: '#5B2BD6', bg2: '#251068', fuerte: '#5B2BD6', fuerte2: '#FF7A45', acento: '#22E5B5', acento2: '#FF7A45', texto: '#FFFFFF', textoSec: '#D6C9FF', sobreAcento: '#1B0B4D', tarjeta: '#FFFFFF', sobreTarjeta: '#1B0B4D', claro: '#F1EDFF', oscuro: '#160A3D', sobreOscuro: '#FFFFFF' },
+  turquesa:{ n: 'Turquesa',    bg1: '#14A39A', bg2: '#0B5E66', fuerte: '#0E8C84', fuerte2: '#E0A100', acento: '#FFE066', acento2: '#9DF2E6', texto: '#FFFFFF', textoSec: '#CDF5EF', sobreAcento: '#073B40', tarjeta: '#FFFFFF', sobreTarjeta: '#073B40', claro: '#E8F8F6', oscuro: '#062E33', sobreOscuro: '#FFFFFF' },
+  gris:    { n: 'Gris y verde', bg1: '#E9EAEC', bg2: '#CFD3D8', fuerte: '#1F7A4D', fuerte2: '#1E88E5', acento: '#1F7A4D', acento2: '#1E88E5', texto: '#1F2F27', textoSec: '#5F6B66', sobreAcento: '#FFFFFF', tarjeta: '#FFFFFF', sobreTarjeta: '#1F2F27', claro: '#F2F3F5', oscuro: '#14503A', sobreOscuro: '#FFFFFF' },
+  minimal: { n: 'Minimal',     bg1: '#FFFFFF', bg2: '#ECECEC', fuerte: '#111111', fuerte2: '#8A8A8A', acento: '#111111', acento2: '#8A8A8A', texto: '#111111', textoSec: '#7A7A7A', sobreAcento: '#FFFFFF', tarjeta: '#FFFFFF', sobreTarjeta: '#111111', claro: '#FFFFFF', oscuro: '#111111', sobreOscuro: '#FFFFFF' }
+};
+let temaId = localStorage.getItem('gf_ed_tema') || 'dorado';
+let recorteAuto = localStorage.getItem('gf_ed_recorte') !== 'no';
+const textosPl = { kicker: '', titulo: '', subtitulo: '', sello: '', boton: '' };
+const tema = () => TEMAS[temaId] || TEMAS.dorado;
+
+function rol(o, rf, rs) {
+  const t = tema();
+  if (rf) o.set({ fill: t[rf], gfRol: rf });
+  if (rs) o.set({ stroke: t[rs], gfRolS: rs });
+  return o;
+}
+function rolGrad(o, r1, r2, ang) { const t = tema(); ponerGradiente(o, t[r1], t[r2], ang); o.gfGradRol = [r1, r2, ang || 0]; return o; }
+function aplicarTema(id) {
+  if (!TEMAS[id]) return;
+  temaId = id; localStorage.setItem('gf_ed_tema', id);
+  const t = tema(); let n = 0;
+  const recorrer = o => {
+    if (o.gfGradRol) { const [a, b, g] = o.gfGradRol; ponerGradiente(o, t[a], t[b], g); n++; }
+    else if (o.gfRol && t[o.gfRol]) { o.set('fill', t[o.gfRol]); n++; }
+    if (o.gfRolS && t[o.gfRolS]) { o.set('stroke', t[o.gfRolS]); n++; }
+    if (o._objects) o._objects.forEach(recorrer);
+    o.dirty = true;
+  };
+  if (cv) { cv.getObjects().forEach(recorrer); cv.requestRenderAll(); if (n) snapDeb(); }
+  pintarSide();
+  if (n) aviso('Colores cambiados a "' + t.n + '".');
+}
+
+// ── Kit de marca (solo en este navegador) ──
+function marcaGuardada() { try { return JSON.parse(localStorage.getItem('gf_ed_marca') || '{}') || {}; } catch (e) { return {}; } }
+function marcaKit() {
+  const c = cfgPanel(), m = marcaGuardada();
+  const handle = v => { const s = String(v || '').trim(); if (!s) return ''; const mm = s.match(/(?:instagram|facebook)\.com\/([^/?#]+)/i); if (!mm) return s; return /^(share|profile\.php|people|p|groups)$/i.test(mm[1]) ? (m.nombre || c.storeName || "Gaby's Fashion") : '@' + mm[1]; };
+  return {
+    nombre: m.nombre || c.storeName || "Gaby's Fashion", wa: m.wa || whatsappTienda(), web: m.web || 'gabysfashion.netlify.app',
+    dir: m.dir != null ? m.dir : (c.storeAddress || ''), ig: handle(m.ig != null ? m.ig : c.storeIG), fb: handle(m.fb != null ? m.fb : c.storeFB), logo: m.logo || ''
+  };
+}
+function guardarMarca(k, v) { const m = marcaGuardada(); m[k] = v; try { localStorage.setItem('gf_ed_marca', JSON.stringify(m)); } catch (e) { aviso('No se pudo guardar (¿logo muy pesado?).', 'error'); } }
+async function subirLogo(file) {
+  if (!file) return;
+  try { const url = await leerArchivo(file, 700); guardarMarca('logo', url); aviso('Logo guardado en este equipo: las plantillas lo usan.'); pintarSide(); }
+  catch (e) { aviso('No se pudo leer el logo: ' + e.message, 'error'); }
+}
+async function logoObj(x, y, w, h, rc, alinear) {
+  const k = marcaKit();
+  if (k.logo) {
+    const im = await imagenDesdeURL(k.logo);
+    if (im) {
+      const f = Math.min(w / im.width, h / im.height);
+      im.set({ scaleX: f, scaleY: f, originX: 'center', originY: 'center', top: y + h / 2, gfName: 'Logo' });
+      im.set('left', alinear === 'centro' ? x + w / 2 : alinear === 'der' ? x + w - im.width * f / 2 : x + im.width * f / 2);
+      return im;
+    }
+  }
+  const t = new fabric.IText(k.nombre.toUpperCase(), { fontFamily: 'Playfair Display', fontWeight: 700, fontSize: h * 0.62, charSpacing: 220, originY: 'center', top: y + h / 2, gfName: 'Marca' });
+  rol(t, rc || 'acento');
+  if (t.width > w) t.set('fontSize', t.fontSize * w / t.width);
+  t.initDimensions();
+  t.set({ originX: alinear === 'centro' ? 'center' : alinear === 'der' ? 'right' : 'left', left: alinear === 'centro' ? x + w / 2 : alinear === 'der' ? x + w : x });
+  return t;
+}
+
+// ── Íconos (24×24) ──
+const ICONOS = {
+  telefono: { n: 'Teléfono', m: 'f', d: 'M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z' },
+  whatsapp: { n: 'WhatsApp', m: 's', d: 'M3.5 20.5l1.4-4.1A8.6 8.6 0 1 1 8.1 19.4zM9.2 8.3c-.4 0-.9.4-.9 1.3 0 1.6 1.9 4.5 4.8 5.6.9.3 1.6.1 2-.5l.3-.6-1.9-1-.8.8c-1-.4-2.1-1.4-2.6-2.5l.7-.8-.9-2c-.2-.3-.4-.3-.7-.3z' },
+  web:      { n: 'Página web', m: 's', d: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM2 12h20M12 2c2.8 2.9 4.2 6.2 4.2 10s-1.4 7.1-4.2 10M12 2C9.2 4.9 7.8 8.2 7.8 12s1.4 7.1 4.2 10' },
+  ubicacion:{ n: 'Ubicación', m: 'f', d: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z' },
+  instagram:{ n: 'Instagram', m: 's', d: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zM12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM17.5 6.3v.1' },
+  facebook: { n: 'Facebook', m: 'f', d: 'M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H6v4h3v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1z' },
+  corazon:  { n: 'Corazón', m: 'f', d: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z' },
+  carrito:  { n: 'Carrito', m: 'f', d: 'M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z' },
+  envio:    { n: 'Envío', m: 's', d: 'M1 5h13v10H1zM14 9h4.5L22 12.5V15h-8zM5.5 19.5a2 2 0 1 0 0-4a2 2 0 1 0 0 4zM17.5 19.5a2 2 0 1 0 0-4a2 2 0 1 0 0 4z' },
+  reloj:    { n: 'Horario', m: 's', d: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM12 6.5V12l3.5 2' },
+  regalo:   { n: 'Regalo', m: 's', d: 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9c-1.5-3-5-4.5-5.5-2.5S9 9 12 9zM12 9c1.5-3 5-4.5 5.5-2.5S15 9 12 9z' },
+  estrella: { n: 'Estrella', m: 'f', d: 'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7.1L12 17.3 5.8 21l1.6-7.1L2 9.2l7.1-.6z' },
+  check:    { n: 'Check', m: 's', d: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM7.5 12.5l3 3 6-6.5' }
+};
+function icono(nombre, tam, rc) {
+  const ic = ICONOS[nombre];
+  const p = new fabric.Path(ic.d, { originX: 'center', originY: 'center', strokeLineCap: 'round', strokeLineJoin: 'round', gfName: 'Ícono ' + ic.n });
+  if (ic.m === 'f') rol(p, rc); else { p.set({ fill: 'transparent', strokeWidth: 1.9 }); rol(p, null, rc); }
+  const k = tam / 24; p.set({ scaleX: k, scaleY: k });
+  return p;
+}
+
+// ── Elementos decorativos ──
+function puntos(x, y, cols, filas, paso, r, rc, op) {
+  const arr = [];
+  for (let i = 0; i < cols; i++) for (let j = 0; j < filas; j++) arr.push(rol(new fabric.Circle({ left: i * paso, top: j * paso, radius: r, originX: 'center', originY: 'center' }), rc));
+  return new fabric.Group(arr, { left: x, top: y, opacity: op == null ? 0.55 : op, gfName: 'Puntos' });
+}
+function banda(cx, cy, largo, grosor, ang, rc, op) {
+  return rol(rect({ left: cx, top: cy, width: largo, height: grosor, originX: 'center', originY: 'center', angle: ang, opacity: op == null ? 1 : op, gfName: 'Banda diagonal' }), rc);
+}
+function circulo(cx, cy, r, rc, op) { return rol(new fabric.Circle({ left: cx, top: cy, radius: r, originX: 'center', originY: 'center', opacity: op == null ? 1 : op, gfName: 'Círculo' }), rc); }
+function anillo(cx, cy, r, g, rc, op) { return rol(new fabric.Circle({ left: cx, top: cy, radius: r, originX: 'center', originY: 'center', fill: 'transparent', strokeWidth: g, opacity: op == null ? 1 : op, gfName: 'Anillo' }), null, rc); }
+function triangulitos(zonas, tam, rc, op) {
+  const arr = zonas.map(([x, y, a], i) => rol(new fabric.Triangle({ left: x, top: y, width: tam * (1 + (i % 3) * 0.25), height: tam * (1 + (i % 3) * 0.25), angle: a, originX: 'center', originY: 'center', rx: 4 }), rc));
+  return new fabric.Group(arr, { opacity: op == null ? 0.3 : op, gfName: 'Triángulos' });
+}
+function ola(y, alto, rc, op) {
+  const d = `M 0 ${alto * 0.5} C ${W * 0.25} 0, ${W * 0.45} ${alto}, ${W * 0.7} ${alto * 0.45} S ${W} ${alto * 0.2}, ${W} ${alto * 0.2} L ${W} ${alto} L 0 ${alto} Z`;
+  return rol(new fabric.Path(d, { left: 0, top: y, opacity: op == null ? 1 : op, gfName: 'Ola' }), rc);
+}
+function sombraPiso(cx, cy, ancho, op) {
+  const r = ancho / 2;
+  const c = new fabric.Circle({ left: cx, top: cy, radius: r, originX: 'center', originY: 'center', scaleY: 0.13, opacity: op == null ? 1 : op, gfName: 'Sombra de piso' });
+  c.set('fill', new fabric.Gradient({ type: 'radial', gradientUnits: 'pixels', coords: { x1: r, y1: r, r1: 0, x2: r, y2: r, r2: r }, colorStops: [{ offset: 0, color: 'rgba(0,0,0,0.55)' }, { offset: 0.55, color: 'rgba(0,0,0,0.22)' }, { offset: 1, color: 'rgba(0,0,0,0)' }] }));
+  return c;
+}
+function podio(cx, cy, ancho, rc) {
+  const h = ancho * 0.16, ry = ancho * 0.11;
+  const cuerpo = rol(rect({ left: cx - ancho / 2, top: cy, width: ancho, height: h }), rc);
+  const base = rol(new fabric.Ellipse({ left: cx, top: cy + h, rx: ancho / 2, ry, originX: 'center', originY: 'center' }), rc);
+  const tapa = rol(new fabric.Ellipse({ left: cx, top: cy, rx: ancho / 2, ry, originX: 'center', originY: 'center', opacity: 1 }), 'tarjeta');
+  base.set('opacity', 0.85);
+  return new fabric.Group([base, cuerpo, tapa], { gfName: 'Podio' });
+}
+function esquinas(x, y, w, h, l, g, rc) {
+  const d = `M ${x} ${y + l} V ${y} H ${x + l} M ${x + w - l} ${y} H ${x + w} V ${y + l} M ${x + w} ${y + h - l} V ${y + h} H ${x + w - l} M ${x + l} ${y + h} H ${x} V ${y + h - l}`;
+  return rol(new fabric.Path(d, { fill: 'transparent', strokeWidth: g, strokeLineCap: 'round', strokeLineJoin: 'round', gfName: 'Esquinas' }), null, rc);
+}
+function sello(txt, cx, cy, r, rf, rt, puntas) {
+  const p = rol(new fabric.Polygon(estrellaPts(puntas || 14, r, r * 0.84), { left: cx, top: cy, originX: 'center', originY: 'center', angle: -10, gfName: 'Sello' }), rf);
+  const t = rol(texto(txt, { left: cx, top: cy, originY: 'center', width: r * 1.5, fontFamily: 'Montserrat', fontWeight: 900, fontSize: r * (String(txt).length > 5 ? 0.36 : 0.5), lineHeight: 0.95, angle: -10, gfName: 'Texto sello' }), rt);
+  ajustarTexto(t, r * 1.5, 2);
+  return [p, t];
+}
+function boton(txt, cx, cy, h, rf, rt) {
+  const t = rol(new fabric.IText(txt, { fontFamily: 'Montserrat', fontWeight: 800, fontSize: h * 0.36, charSpacing: 120, originX: 'center', originY: 'center', left: cx, top: cy, gfName: 'Texto botón' }), rt);
+  const w = t.width + h * 1.3;
+  const r = rol(rect({ left: cx, top: cy, width: w, height: h, rx: h / 2, ry: h / 2, originX: 'center', originY: 'center', gfName: 'Botón' }), rf);
+  return [r, t];
+}
+function precioBloque(p, x, y, tam, rcPrecio, rcAntes, alinear) {
+  const capas = [], ox = alinear || 'left';
+  if (p.pct > 0 && p.base) capas.push(rol(new fabric.IText('Antes ' + fmtL(p.base), { left: x, top: y, originX: ox, fontFamily: 'Montserrat', fontWeight: 600, fontSize: tam * 0.34, linethrough: true, gfName: 'Precio antes' }), rcAntes));
+  capas.push(rol(new fabric.IText(fmtL(p.final || p.base), { left: x, top: y + (capas.length ? tam * 0.42 : 0), originX: ox, fontFamily: 'Montserrat', fontWeight: 900, fontSize: tam, gfName: 'Precio' }), rcPrecio));
+  return capas;
+}
+// Achica el texto hasta que entre en el ancho y en las líneas pedidas
+function ajustarTexto(o, ancho, lineas) {
+  o.set('width', ancho); o.initDimensions();
+  let n = 0;
+  while ((o.textLines.length > lineas || o.calcTextWidth() > ancho + 1) && o.fontSize > 14 && n++ < 40) { o.set('fontSize', o.fontSize * 0.93); o.initDimensions(); }
+  return o;
+}
+function barraContacto(y, h, rf, rt, items) {
+  const k = marcaKit(), capas = [];
+  if (rf) capas.push(rol(rect({ left: 0, top: y, width: W, height: h, gfName: 'Barra de contacto' }), rf));
+  const datos = (items || ['wa', 'web', 'dir']).map(i => i === 'wa' ? ['whatsapp', k.wa] : i === 'web' ? ['web', k.web] : i === 'dir' ? ['ubicacion', k.dir] : i === 'ig' ? ['instagram', k.ig] : i === 'fb' ? ['facebook', k.fb] : null).filter(d => d && d[1]);
+  const n = datos.length; if (!n) return capas;
+  const colW = W / n, fs = Math.min(h * 0.3, 30 * Math.min(W, H) / 1080 * 1.05);
+  datos.forEach(([ic, txt], i) => {
+    const t = rol(new fabric.IText(String(txt), { fontFamily: 'Montserrat', fontWeight: 600, fontSize: fs, originY: 'center', top: y + h / 2, gfName: 'Contacto ' + ICONOS[ic].n }), rt);
+    if (t.width > colW - fs * 3) t.set('fontSize', fs * (colW - fs * 3) / t.width);
+    const ico = icono(ic, fs * 1.35, rt);
+    const total = fs * 1.35 + fs * 0.5 + t.width;
+    const x0 = colW * i + (colW - total) / 2;
+    ico.set({ left: x0 + fs * 0.67, top: y + h / 2 });
+    t.set({ left: x0 + fs * 1.85 });
+    capas.push(ico, t);
+    if (i > 0) capas.push(rol(rect({ left: colW * i, top: y + h * 0.25, width: Math.max(1, fs * 0.06), height: h * 0.5, opacity: 0.5, gfName: 'Separador' }), rt));
+  });
+  return capas;
+}
+
+// ── Foto del producto recortada (IA) con caché ──
+const cacheRecortes = new Map();
+function recortarTransparente(lc, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(lc, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 14) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return c;
+  const pad = Math.round(Math.max(w, h) * 0.01);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o;
+}
+async function fotoProducto(p, i, n) {
+  const url = fotoGrande(p.imagen);
+  if (!url) return null;
+  const base = await imagenDesdeURL(url);
+  if (!base) return null;
+  if (!recorteAuto) return base;
+  try {
+    let durl = cacheRecortes.get(url) || await DB.recorte(url);
+    if (!durl) {
+      const seg = await cargarQuitaFondo();
+      aviso(n > 1 ? `Recortando foto ${i + 1} de ${n}…` : 'Recortando la foto del producto…', 'loading');
+      const c = lienzoDe(base.getElement(), 1200);
+      const out = await seg(seg._tf.RawImage.fromCanvas(c));
+      durl = recortarTransparente((Array.isArray(out) ? out[0] : out).toCanvas(), c.width, c.height).toDataURL('image/png');
+      DB.guardarRecorte(url, durl).catch(() => {});
+    }
+    cacheRecortes.set(url, durl);
+    const im = await imagenDesdeURL(durl);
+    if (im) { im.set({ gfSrcOrig: base.getSrc(), gfRecorte: true }); return im; }
+  } catch (e) { console.warn('recorte', e); }
+  return base;
+}
+// Producto apoyado en el piso de la caja, con sombra; si no está recortado,
+// se muestra como foto con esquinas redondeadas y sombra.
+function colocarProducto(img, x, y, w, h, o) {
+  o = o || {};
+  const capas = [];
+  const k = Math.min(w / img.width, h / img.height);
+  const pw = img.width * k, ph = img.height * k;
+  img.set({ scaleX: k, scaleY: k, originX: 'center', originY: 'center', left: x + w / 2, top: (o.centrar ? y + h / 2 : y + h - ph / 2) });
+  if (img.gfRecorte) {
+    if (o.sombra !== false) capas.push(sombraPiso(x + w / 2, (o.centrar ? y + h / 2 + ph / 2 : y + h) - ph * 0.01, pw * 1.05, o.opSombra));
+  } else {
+    img.gfClip = { forma: 'redondeado', r: Math.round(Math.min(img.width, img.height) * 0.06) }; aplicarClip(img);
+    img.set('shadow', new fabric.Shadow({ color: 'rgba(0,0,0,0.35)', blur: 40, offsetX: 0, offsetY: 18 }));
+  }
+  capas.push(img);
+  return capas;
+}
+function faltaFoto(x, y, w, h, rc) {
+  return rol(texto('(sin foto: subí una en Imágenes)', { left: x + w / 2, top: y + h / 2, width: w * 0.8, originY: 'center', fontSize: Math.max(16, w * 0.05), gfName: 'Aviso foto' }), rc || 'textoSec');
+}
+
+// ── Plantillas de estilo ──
+const ESTILOS = [
+  { id: 'heroe', n: 'Producto protagonista', d: 'Fondo de color, título grande, producto recortado con sombra y botón', ic: '◉' },
+  { id: 'circulo', n: 'Círculo destacado', d: 'Producto dentro de un círculo, puntos, sello de descuento y WhatsApp', ic: '◍' },
+  { id: 'flyer', n: 'Flyer diagonal', d: 'Bandas diagonales, sello redondo y producto al centro', ic: '◩' },
+  { id: 'catalogo', n: 'Catálogo de ofertas', d: 'Varios productos con "desde" y precio, barra con dirección', ic: '▦' },
+  { id: 'arco', n: 'Tarjetas con arco', d: '1 a 3 productos en tarjetas con arco, corazón y precio', ic: '⌓' },
+  { id: 'pestana', n: 'Tarjetas con precio', d: '1 a 3 productos con pestaña de color y botón pedir', ic: '◳' },
+  { id: 'minimal', n: 'Catálogo minimalista', d: 'Blanco, elegante: producto grande y otros abajo', ic: '▭' }
+];
+function autoTextos(id) {
+  const ps = elegidos, pm = Math.max(0, ...ps.map(p => p.pct || 0), pctPromo || 0);
+  const p0 = ps[0];
+  const def = {
+    heroe: { kicker: 'ALTA CALIDAD', titulo: p0 && p0.categoria ? p0.categoria.toUpperCase() : 'NUEVA COLECCIÓN', subtitulo: p0 ? p0.nombre : 'Nombre del producto' },
+    circulo: { kicker: 'NUESTRA MEJOR', titulo: 'COLECCIÓN', subtitulo: p0 ? p0.nombre : 'Nombre del producto' },
+    flyer: { kicker: 'Exclusivo &', titulo: p0 && p0.categoria ? p0.categoria.toUpperCase() : 'PRODUCTO', subtitulo: 'CALIDAD' },
+    catalogo: { kicker: marcaKit().nombre.toUpperCase() + ' PRESENTA', titulo: pm ? 'OFERTAS DE TEMPORADA' : 'NUESTRA SELECCIÓN', subtitulo: pm ? `AHORRÁ HASTA ${pm}% ESTE MES` : 'CALIDAD Y ESTILO PARA VOS' },
+    arco: { kicker: '', titulo: marcaKit().nombre, subtitulo: 'Pedí por WhatsApp o en la página' },
+    pestana: { kicker: 'LO MÁS NUEVO', titulo: pm ? 'OFERTAS' : 'NOVEDADES', subtitulo: '' },
+    minimal: { kicker: 'CATÁLOGO', titulo: '', subtitulo: '' }
+  }[id] || {};
+  return {
+    kicker: textosPl.kicker || def.kicker || '', titulo: textosPl.titulo || def.titulo || '', subtitulo: textosPl.subtitulo || def.subtitulo || '',
+    sello: textosPl.sello || (pm ? `-${pm}%` : 'NUEVO'), boton: textosPl.boton || 'PEDÍ AHORA', pm
+  };
+}
+const PROD_DEMO = { nombre: 'Nombre del producto', imagen: '', base: 1000, pct: 20, final: 800, categoria: 'Categoría' };
+
+async function construirEstilo(id) {
+  const capas = [], add = (...o) => o.flat().forEach(x => x && capas.push(x));
+  const s = Math.min(W, H) / 1080, vert = H / W > 1.15, horiz = W / H > 1.4;
+  const tx = autoTextos(id), k = marcaKit();
+  const prods = (elegidos.length ? elegidos : [PROD_DEMO]).map(p => {
+    const q = Object.assign({}, p);
+    if (pctPromo != null && q.base) { q.pct = pctPromo; q.final = Math.round(q.base * (1 - pctPromo / 100)); }
+    return q;
+  });
+  const max = { heroe: 1, circulo: 1, flyer: 1, catalogo: 9, arco: 3, pestana: 3, minimal: 5 }[id] || 1;
+  const lista = prods.slice(0, max);
+  const fotos = [];
+  for (let i = 0; i < lista.length; i++) fotos.push(lista[i].imagen ? await fotoProducto(lista[i], i, lista.length) : null);
+  const T = (t, o, r) => rol(texto(t, Object.assign({ fontFamily: 'Montserrat' }, o)), r);
+  const p = lista[0], f0 = fotos[0];
+
+  if (id === 'heroe') {
+    add(rolGrad(fondo(), 'bg1', 'bg2', 90));
+    const iDeco = capas.length;
+    add(puntos(W - 210 * s, 50 * s, 6, 5, 26 * s, 4.5 * s, 'texto', 0.35), puntos(50 * s, H - 330 * s, 5, 4, 26 * s, 4.5 * s, 'texto', 0.25));
+    add(await logoObj(50 * s, 40 * s, 300 * s, 60 * s, 'texto', 'izq'));
+    // En horizontal el texto va a la izquierda y el producto a la derecha
+    const colX = horiz ? 60 * s + W * 0.22 : W / 2, colW = horiz ? W * 0.44 : W * 0.86;
+    let y = horiz ? H * 0.2 : H * 0.1;
+    const Tc = (t, o, r) => T(t, Object.assign({ left: colX, width: colW }, o), r);
+    if (tx.kicker) { const t = Tc(tx.kicker, { top: y, fontWeight: 600, charSpacing: 450, fontSize: 30 * s, gfName: 'Frase chica' }, 'textoSec'); add(t); y += t.height + 14 * s; }
+    const tt = ajustarTexto(Tc(tx.titulo, { top: y, fontWeight: 900, fontSize: 118 * s, lineHeight: 0.95, gfName: 'Título' }, 'texto'), colW, 2); add(tt); y += tt.height + 22 * s;
+    if (tx.subtitulo) {
+      const st = rol(new fabric.IText(tx.subtitulo.toUpperCase(), { fontFamily: 'Montserrat', fontWeight: 800, fontSize: 40 * s, originX: 'center', left: colX, top: y + 12 * s, gfName: 'Subtítulo' }), 'sobreAcento');
+      if (st.width > colW * 0.92) st.set('fontSize', st.fontSize * colW * 0.92 / st.width);
+      add(rol(rect({ left: colX, top: y, originX: 'center', width: st.getScaledWidth() + 60 * s, height: st.fontSize * 1.3 + 24 * s, gfName: 'Caja subtítulo' }), 'acento'), st);
+      y += st.fontSize * 1.3 + 24 * s + 20 * s;
+    }
+    const pie = 120 * s, pb = H - pie - 20 * s;
+    let px, py, pw, ph;
+    if (horiz) { px = W * 0.52; py = 30 * s; pw = W * 0.44; ph = H - 60 * s; }
+    else if (vert) { px = W * 0.08; py = y + 10 * s; pw = W * 0.84; ph = pb - py - 200 * s; }
+    else { px = W * 0.34; py = y + 10 * s; pw = W * 0.58; ph = pb - py; }
+    const ccx = px + pw / 2, ccy = py + ph * 0.55, cr = Math.min(pw, ph) * 0.5;
+    capas.splice(iDeco, 0, circulo(ccx, ccy, cr, 'texto', 0.07), anillo(ccx, ccy, cr * 1.22, 3 * s, 'texto', 0.12));
+    if (f0) add(colocarProducto(f0, px, py, pw, ph)); else add(faltaFoto(px, py, pw, ph, 'textoSec'));
+    if (p.pct > 0 || tx.sello !== 'NUEVO') add(sello(tx.sello, horiz ? px + pw * 0.05 : vert ? W * 0.8 : W * 0.2, horiz ? H * 0.25 : py + ph * (vert ? 0.12 : 0.3), 100 * s, 'acento', 'sobreAcento'));
+    if (horiz) add(precioBloque(p, colX, y + 10 * s, 70 * s, 'texto', 'textoSec', 'center'));
+    else if (vert) add(precioBloque(p, W / 2, pb - 190 * s, 90 * s, 'texto', 'textoSec', 'center'));
+    else add(precioBloque(p, 60 * s, pb - 150 * s, 74 * s, 'texto', 'textoSec'));
+    if (horiz) { add(boton(tx.boton, colX, H - 150 * s, 60 * s, 'acento', 'sobreAcento')); add(T(`WhatsApp ${k.wa} · ${k.web}`, { left: colX, top: H - 95 * s, width: colW, fontWeight: 600, fontSize: 24 * s, gfName: 'Contacto' }, 'textoSec')); }
+    else { add(barraContacto(H - pie, pie, null, 'texto', ['web', 'wa'])); add(boton(tx.boton, W / 2, H - pie - 6 * s, 64 * s, 'acento', 'sobreAcento')); }
+    return capas;
+  }
+
+  if (id === 'circulo') {
+    add(rolGrad(fondo(), 'bg1', 'bg2', 135));
+    const cx = horiz ? W * 0.68 : W * 0.5, cy = H * (vert ? 0.48 : 0.5), R = Math.min(W, H) * (horiz ? 0.4 : 0.31);
+    add(circulo(cx, cy, R, 'texto', 0.1), anillo(cx, cy, R * 1.14, 2.5 * s, 'texto', 0.18));
+    add(puntos(W - 150 * s, H * 0.42, 4, 6, 24 * s, 4.5 * s, 'texto', 0.75), puntos(70 * s, H * 0.3, 3, 5, 24 * s, 4.5 * s, 'texto', 0.4));
+    add(triangulitos([[W * 0.15, H * 0.62, 20], [W * 0.88, H * 0.12, -15], [W * 0.42, H * 0.08, 40], [W * 0.92, H * 0.66, 70], [W * 0.1, H * 0.86, -30]], 28 * s, 'texto', 0.22));
+    add(await logoObj(W - 330 * s, 45 * s, 280 * s, 56 * s, 'texto', 'der'));
+    const t1 = T(tx.kicker, { left: 60 * s, top: 55 * s, originX: 'left', textAlign: 'left', width: W * 0.6, fontWeight: 800, fontSize: 58 * s, lineHeight: 1, gfName: 'Título 1' }, 'texto');
+    ajustarTexto(t1, W * 0.6, 1); add(t1);
+    const t2 = T(tx.titulo, { left: 60 * s, top: 55 * s + t1.height + 4 * s, originX: 'left', textAlign: 'left', width: W * 0.6, fontWeight: 900, fontSize: 70 * s, lineHeight: 1, gfName: 'Título 2' }, 'acento');
+    ajustarTexto(t2, W * 0.6, 1); add(t2);
+    if (f0) add(colocarProducto(f0, cx - R * 0.72, cy - R * 0.72, R * 1.44, R * 1.44, { centrar: true, sombra: false })); else add(faltaFoto(cx - R, cy - R, R * 2, R * 2, 'texto'));
+    add(sello(tx.sello.replace(/^-(\d+)%$/, '$1%\nOFF'), cx + R * 0.95, cy - R * 0.62, 88 * s, 'oscuro', 'sobreOscuro', 12));
+    const yb = H - 115 * s;
+    add(circulo(95 * s, yb, 42 * s, 'tarjeta'), icono('whatsapp', 46 * s, 'sobreTarjeta').set({ left: 95 * s, top: yb }));
+    add(T('PEDIDOS POR WHATSAPP', { left: 150 * s, top: yb - 34 * s, originX: 'left', textAlign: 'left', width: 420 * s, fontWeight: 600, fontSize: 20 * s, charSpacing: 150, gfName: 'Texto WhatsApp' }, 'textoSec'));
+    add(rol(new fabric.IText('+504 ' + k.wa, { left: 150 * s, top: yb - 6 * s, fontFamily: 'Montserrat', fontWeight: 800, fontSize: 40 * s, gfName: 'Número WhatsApp' }), 'texto'));
+    const nombre = T(p.nombre.toUpperCase(), { left: W - 60 * s, top: yb - 40 * s, originX: 'right', textAlign: 'right', width: W * 0.42, fontWeight: 800, fontSize: 30 * s, gfName: 'Nombre' }, 'texto');
+    ajustarTexto(nombre, W * 0.42, 2); nombre.set('top', yb + 40 * s - nombre.height); add(nombre);
+    add(precioBloque(p, W - 60 * s, nombre.top - 100 * s, 62 * s, 'acento', 'textoSec', 'right'));
+    return capas;
+  }
+
+  if (id === 'flyer') {
+    add(rol(fondo(), 'claro'));
+    const nx = -Math.sin(40 * Math.PI / 180), ny = Math.cos(40 * Math.PI / 180), L = Math.hypot(W, H);
+    const enEsq = (x0, y0, d, sg) => [x0 + sg * d * nx * s, y0 + sg * d * ny * s];
+    add(banda(...enEsq(W, 0, 75, 1), L, 250 * s, 40, 'fuerte'), banda(...enEsq(W, 0, 215, 1), L, 24 * s, 40, 'oscuro', 0.85));
+    add(banda(...enEsq(0, H, 60, -1), L, 260 * s, 40, 'fuerte'), banda(...enEsq(0, H, 255, -1), L, 24 * s, 40, 'fuerte2', 0.9));
+    add(puntos(W * 0.62, H * 0.08, 5, 3, 22 * s, 4 * s, 'sobreTarjeta', 0.25), puntos(W * 0.76, H * 0.86, 5, 3, 22 * s, 4 * s, 'sobreTarjeta', 0.25));
+    add(await logoObj(60 * s, 50 * s, 280 * s, 56 * s, 'sobreTarjeta', 'izq'));
+    const bx = W * 0.94;
+    const k1 = T(tx.kicker, { left: bx, top: H * 0.17, originX: 'right', textAlign: 'right', width: W * 0.6, fontWeight: 600, fontSize: 36 * s, gfName: 'Frase chica' }, 'sobreTarjeta');
+    add(k1);
+    const k2 = rol(new fabric.IText(tx.subtitulo, { left: bx, top: k1.top + k1.height + 2 * s, originX: 'right', fontFamily: 'Montserrat', fontWeight: 900, fontSize: 62 * s, gfName: 'Destacado' }), 'fuerte2');
+    add(k2);
+    const t = T(tx.titulo, { left: bx, top: k2.top + k2.height - 6 * s, originX: 'right', textAlign: 'right', width: W * 0.62, fontWeight: 900, fontSize: 96 * s, lineHeight: 0.95, gfName: 'Título' }, 'fuerte');
+    ajustarTexto(t, W * 0.62, 2); add(t);
+    const d = T(p.nombre, { left: bx, top: t.top + t.height + 14 * s, originX: 'right', textAlign: 'right', width: W * 0.5, fontWeight: 400, fontSize: 26 * s, gfName: 'Descripción' }, 'textoSec');
+    add(d);
+    const ytop = d.top + d.height + 30 * s, ybot = H - 140 * s;
+    if (f0) add(colocarProducto(f0, W * 0.24, ytop, W * 0.46, ybot - ytop)); else add(faltaFoto(W * 0.24, ytop, W * 0.46, ybot - ytop));
+    const sx = W * 0.17, sy = H * 0.36, sr = 82 * s;
+    add(rol(new fabric.Circle({ left: sx, top: sy, radius: sr, originX: 'center', originY: 'center', strokeWidth: 7 * s, gfName: 'Sello redondo' }), 'claro', 'fuerte'));
+    add(T(tx.sello.replace(/^-(\d+)%$/, '$1%\nOFF'), { left: sx, top: sy, originY: 'center', width: sr * 1.6, fontWeight: 900, fontSize: 46 * s, lineHeight: 0.95, gfName: 'Texto sello' }, 'fuerte'));
+    add(precioBloque(p, W - 60 * s, ybot - 170 * s, 70 * s, 'fuerte', 'textoSec', 'right'));
+    add(barraContacto(H - 90 * s, 90 * s, 'oscuro', 'sobreOscuro', ['wa', 'web']));
+    return capas;
+  }
+
+  if (id === 'catalogo') {
+    add(rol(fondo(), 'claro'));
+    let y = 45 * s;
+    add(T(tx.kicker, { top: y, fontWeight: 600, charSpacing: 350, fontSize: 24 * s, gfName: 'Frase chica' }, 'sobreTarjeta')); y += 42 * s;
+    const tt = ajustarTexto(T(tx.titulo, { top: y, fontWeight: 900, fontSize: 92 * s, lineHeight: 0.95, gfName: 'Título' }, 'fuerte'), W * 0.92, 1); add(tt); y += tt.height + 10 * s;
+    const st = T(tx.subtitulo, { top: y, fontWeight: 800, fontSize: 38 * s, gfName: 'Subtítulo' }, 'sobreTarjeta'); ajustarTexto(st, W * 0.9, 1); add(st); y += st.height + 34 * s;
+    const pie = 130 * s, n = lista.length;
+    const cols = horiz ? Math.min(n, 5) : n <= 2 ? n : n <= 4 ? 2 : 3, filas = Math.ceil(n / cols);
+    const gx = 30 * s, gy = 26 * s, aw = W - gx * (cols + 1), ah = H - pie - y - gy * filas;
+    const cw = aw / cols, ch = ah / filas, apilado = cw < 330 * s || ch > cw * 1.1;
+    for (let i = 0; i < n; i++) {
+      const q = lista[i], c = i % cols, f = Math.floor(i / cols), x = gx + c * (cw + gx), yy = y + f * (ch + gy);
+      add(rol(rect({ left: x, top: yy, width: cw, height: ch, rx: 18 * s, ry: 18 * s, shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.08)', blur: 24, offsetY: 6 }), gfName: 'Tarjeta ' + (i + 1) }), 'tarjeta'));
+      const fs = Math.min(cw, ch) / 330 * s;
+      if (apilado) {
+        const fh = ch * 0.56;
+        if (fotos[i]) add(colocarProducto(fotos[i], x + cw * 0.1, yy + ch * 0.05, cw * 0.8, fh, { opSombra: 0.6 })); else add(faltaFoto(x, yy, cw, fh));
+        const nm = T(q.nombre.toUpperCase(), { left: x + cw / 2, top: yy + fh + ch * 0.08, width: cw * 0.88, fontWeight: 700, fontSize: Math.max(13, 24 * fs / s * s), gfName: 'Nombre ' + (i + 1) }, 'sobreTarjeta');
+        ajustarTexto(nm, cw * 0.88, 2); add(nm);
+        add(precioBloque(q, x + cw / 2, nm.top + nm.height + 6 * s, Math.max(22, 50 * fs / s * s), 'fuerte', 'textoSec', 'center'));
+      } else {
+        if (fotos[i]) add(colocarProducto(fotos[i], x + cw * 0.04, yy + ch * 0.08, cw * 0.46, ch * 0.84, { opSombra: 0.6 })); else add(faltaFoto(x, yy, cw * 0.5, ch));
+        const tx0 = x + cw * 0.53, tw = cw * 0.43;
+        const nm = T(q.nombre.toUpperCase(), { left: tx0, top: yy + ch * 0.16, originX: 'left', textAlign: 'left', width: tw, fontWeight: 700, fontSize: 26 * fs, gfName: 'Nombre ' + (i + 1) }, 'sobreTarjeta');
+        ajustarTexto(nm, tw, 3); add(nm);
+        add(rol(new fabric.IText(q.pct ? 'AHORA' : 'PRECIO', { left: tx0, top: nm.top + nm.height + 18 * fs, fontFamily: 'Montserrat', fontWeight: 600, fontSize: 18 * fs, charSpacing: 200, gfName: 'Etiqueta precio' }), 'textoSec'));
+        add(precioBloque(q, tx0, nm.top + nm.height + 44 * fs, 54 * fs, 'fuerte', 'textoSec'));
+      }
+    }
+    add(rol(rect({ left: 0, top: H - pie, width: W, height: pie, gfName: 'Barra inferior' }), 'oscuro'));
+    add(await logoObj(40 * s, H - pie + pie * 0.25, 300 * s, pie * 0.5, 'sobreOscuro', 'izq'));
+    const lineas = [k.dir ? 'VISITANOS EN ' + k.dir.toUpperCase() : 'VISITÁ NUESTRA TIENDA', `WhatsApp ${k.wa} · ${k.web}`];
+    add(T(lineas[0], { left: W - 40 * s, top: H - pie + pie * 0.22, originX: 'right', textAlign: 'right', width: W * 0.6, fontWeight: 800, fontSize: 28 * s, gfName: 'Dirección' }, 'sobreOscuro'));
+    add(T(lineas[1], { left: W - 40 * s, top: H - pie + pie * 0.56, originX: 'right', textAlign: 'right', width: W * 0.6, fontWeight: 500, fontSize: 22 * s, gfName: 'Contacto' }, 'acento2'));
+    return capas;
+  }
+
+  if (id === 'arco') {
+    add(rol(fondo(), 'claro'));
+    add(circulo(W * 0.05, H * 0.12, 220 * s, 'fuerte2', 0.18), circulo(W * 0.97, H * 0.75, 260 * s, 'fuerte2', 0.15));
+    const n = lista.length, pie = 150 * s, top = (vert ? 0.12 : 0.07) * H;
+    const gx = 34 * s, cw = Math.min((W - gx * (n + 1)) / n, W * 0.46), disp = H - pie - top - 50 * s, ch = Math.min(disp, cw * 1.95), top2 = top + (disp - ch) / 2;
+    const x0 = (W - (cw * n + gx * (n - 1))) / 2;
+    for (let i = 0; i < n; i++) {
+      const q = lista[i], x = x0 + i * (cw + gx), y = top2 + (n === 3 && i === 1 ? -14 * s : 14 * s);
+      const fs = cw / 320;
+      const ar = new fabric.Path(arcoPath(cw, ch, 26 * s), { left: x, top: y, shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.12)', blur: 34, offsetY: 12 }), gfName: 'Tarjeta arco ' + (i + 1) });
+      add(rol(ar, 'tarjeta'));
+      const iw = cw - 24 * fs, ih = ch * 0.6;
+      add(rol(new fabric.Path(arcoPath(iw, ih, 0), { left: x + 12 * fs, top: y + 12 * fs, gfName: 'Fondo foto ' + (i + 1) }), 'bg2'));
+      const bx = x + 12 * fs + iw * 0.16, by = y + ih * 0.3, bw = iw * 0.68, bh = ih * 0.62;
+      if (fotos[i]) add(colocarProducto(fotos[i], bx, by, bw, bh, { opSombra: 0.7 })); else add(faltaFoto(bx, by, bw, bh));
+      add(esquinas(bx - 6 * fs, by - 6 * fs, bw + 12 * fs + 12 * fs, bh + 12 * fs, 34 * fs, 5 * fs, 'tarjeta'));
+      add(circulo(x + cw - 50 * fs, y + ih * 0.3, 30 * fs, 'fuerte'), icono('corazon', 30 * fs, 'tarjeta').set({ left: x + cw - 50 * fs, top: y + ih * 0.3 }));
+      if (q.pct > 0 || (n === 3 && i === 1)) add(boton(q.pct > 0 ? `-${q.pct}%` : 'NUEVO', x + cw / 2, y - 4 * s, 60 * fs, 'tarjeta', 'fuerte'));
+      const nm = T(q.nombre, { left: x + cw / 2, top: y + ih + 30 * fs, width: cw * 0.88, fontFamily: 'Poppins', fontWeight: 700, fontSize: 36 * fs, lineHeight: 1, gfName: 'Nombre ' + (i + 1) }, 'fuerte');
+      ajustarTexto(nm, cw * 0.88, 2); add(nm);
+      const pr = boton(fmtL(q.final || q.base), x + cw / 2, nm.top + nm.height + 44 * fs, 66 * fs, 'oscuro', 'sobreOscuro'); add(pr);
+      add(rol(rect({ left: x + 24 * fs, top: nm.top + nm.height + 44 * fs, width: cw - 48 * fs, height: 1.5 * fs, opacity: 0.4, gfName: 'Línea' }), 'fuerte')); capas.splice(capas.length - 1, 0, capas.pop());
+      if (q.pct > 0) add(T('Antes ' + fmtL(q.base), { left: x + cw / 2, top: nm.top + nm.height + 88 * fs, width: cw * 0.8, fontSize: 21 * fs, linethrough: true, gfName: 'Precio antes ' + (i + 1) }, 'textoSec'));
+      else add(T(q.categoria || '', { left: x + cw / 2, top: nm.top + nm.height + 88 * fs, width: cw * 0.8, fontSize: 21 * fs, gfName: 'Categoría ' + (i + 1) }, 'textoSec'));
+    }
+    add(rol(rect({ left: 0, top: H - pie, width: W, height: pie, opacity: 0.7, gfName: 'Franja inferior' }), 'tarjeta'));
+    add(T(tx.titulo, { left: 50 * s, top: H - pie + pie * 0.2, originX: 'left', textAlign: 'left', width: W * 0.42, fontFamily: 'Playfair Display', fontWeight: 700, fontSize: 52 * s, gfName: 'Título' }, 'fuerte'));
+    add(rol(rect({ left: W * 0.47, top: H - pie + pie * 0.2, width: 2 * s, height: pie * 0.6, opacity: 0.4, gfName: 'Separador' }), 'fuerte'));
+    add(T(tx.subtitulo + '\n' + `WhatsApp ${k.wa} · ${k.web}`, { left: W * 0.5, top: H - pie + pie * 0.24, originX: 'left', textAlign: 'left', width: W * 0.46, fontWeight: 500, fontSize: 22 * s, lineHeight: 1.35, gfName: 'Contacto' }, 'sobreTarjeta'));
+    return capas;
+  }
+
+  if (id === 'pestana') {
+    add(rol(fondo(), 'claro'), circulo(W * 0.92, H * 0.18, 260 * s, 'fuerte', 0.08), circulo(W * 0.05, H * 0.85, 200 * s, 'fuerte2', 0.08));
+    let y = 50 * s;
+    add(await logoObj(50 * s, y, 300 * s, 54 * s, 'sobreTarjeta', 'izq'));
+    add(T(tx.kicker, { left: W - 50 * s, top: y + 12 * s, originX: 'right', textAlign: 'right', width: W * 0.5, fontWeight: 700, charSpacing: 300, fontSize: 24 * s, gfName: 'Frase chica' }, 'sobreTarjeta'));
+    y += 90 * s;
+    const tt = T(tx.titulo, { top: y, fontWeight: 900, fontSize: 84 * s, gfName: 'Título' }, 'sobreTarjeta'); ajustarTexto(tt, W * 0.9, 1); add(tt); y += tt.height + 50 * s;
+    const n = lista.length, pie = 110 * s, gx = 34 * s;
+    const cw = Math.min((W - gx * (n + 1)) / n, W * 0.46), disp = H - pie - y - 20 * s, ch = Math.min(disp, cw * 1.85);
+    y += (disp - ch) / 2;
+    const x0 = (W - (cw * n + gx * (n - 1))) / 2;
+    const roles = [['fuerte', 'fuerte2'], ['fuerte2', 'fuerte'], ['oscuro', 'fuerte']];
+    for (let i = 0; i < n; i++) {
+      const q = lista[i], x = x0 + i * (cw + gx), fs = cw / 320, [r1, r2] = roles[i % 3];
+      add(rol(rect({ left: x, top: y, width: cw, height: ch, rx: 22 * fs, ry: 22 * fs, shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.12)', blur: 30, offsetY: 14 }), gfName: 'Tarjeta ' + (i + 1) }), 'tarjeta'));
+      const tab = new fabric.Polygon([{ x: cw * 0.5, y: 0 }, { x: cw - 22 * fs, y: 0 }, { x: cw, y: 22 * fs }, { x: cw, y: ch * 0.56 }, { x: cw * 0.22, y: ch * 0.56 }], { left: x + cw * 0.22, top: y - 26 * fs, gfName: 'Pestaña ' + (i + 1) });
+      tab.set({ left: x + cw * 0.22, top: y - 26 * fs }); rolGrad(tab, r1, r2, 120); add(tab);
+      add(rol(new fabric.IText(fmtL(q.final || q.base), { left: x + cw - 24 * fs, top: y - 6 * fs, originX: 'right', fontFamily: 'Poppins', fontWeight: 800, fontSize: 44 * fs, gfName: 'Precio ' + (i + 1) }), 'tarjeta'));
+      if (q.pct > 0) add(rol(new fabric.IText(`-${q.pct}%  antes ${fmtL(q.base)}`, { left: x + cw - 24 * fs, top: y + 48 * fs, originX: 'right', fontFamily: 'Montserrat', fontWeight: 600, fontSize: 16 * fs, gfName: 'Descuento ' + (i + 1) }), 'tarjeta'));
+      if (fotos[i]) add(colocarProducto(fotos[i], x + cw * 0.06, y + ch * 0.06, cw * 0.74, ch * 0.5, { opSombra: 0.7 })); else add(faltaFoto(x, y, cw * 0.8, ch * 0.5));
+      const nm = T(q.nombre.toUpperCase(), { left: x + 28 * fs, top: y + ch * 0.62, originX: 'left', textAlign: 'left', width: cw - 56 * fs, fontWeight: 800, fontSize: 30 * fs, lineHeight: 1, gfName: 'Nombre ' + (i + 1) }, r1);
+      ajustarTexto(nm, cw - 56 * fs, 2); add(nm);
+      add(T(q.categoria || '', { left: x + 28 * fs, top: nm.top + nm.height + 10 * fs, originX: 'left', textAlign: 'left', width: cw - 56 * fs, fontSize: 18 * fs, gfName: 'Categoría ' + (i + 1) }, 'textoSec'));
+      add(boton(tx.boton === 'PEDÍ AHORA' ? 'PEDIR' : tx.boton, x + cw / 2, y + ch - 50 * fs, 58 * fs, 'oscuro', 'sobreOscuro'));
+    }
+    add(barraContacto(H - pie, pie, null, 'sobreTarjeta', ['wa', 'web']));
+    return capas;
+  }
+
+  if (id === 'minimal') {
+    add(rol(fondo(), 'tarjeta'));
+    const m = 60 * s;
+    add(await logoObj(m, 40 * s, 300 * s, 44 * s, 'sobreTarjeta', 'izq'));
+    add(T(tx.kicker, { left: W - m, top: 50 * s, originX: 'right', textAlign: 'right', width: 400 * s, fontWeight: 600, charSpacing: 300, fontSize: 20 * s, gfName: 'Frase chica' }, 'textoSec'));
+    add(rol(rect({ left: m, top: 100 * s, width: W - m * 2, height: 1.5 * s, gfName: 'Línea' }), 'textoSec'));
+    const otros = lista.slice(1, 5), alto = otros.length ? H * 0.6 : H * 0.8;
+    const bx = m, by = 130 * s, bw = (W - m * 2) * 0.55, bh = alto - by;
+    add(rol(rect({ left: bx, top: by, width: bw, height: bh, gfName: 'Bloque foto' }), 'bg2'));
+    if (f0) add(colocarProducto(f0, bx + bw * 0.1, by + bh * 0.08, bw * 0.8, bh * 0.84, { opSombra: 0.5 })); else add(faltaFoto(bx, by, bw, bh));
+    const rx = bx + bw + 40 * s, rw = W - m - rx;
+    if (p.pct > 0) add(rol(new fabric.IText(`-${p.pct}%`, { left: rx, top: by, fontFamily: 'Playfair Display', fontWeight: 400, fontSize: 120 * s, gfName: 'Porcentaje' }), 'fuerte'));
+    const nm = rol(texto(tx.titulo || p.nombre, { left: rx, top: by + (p.pct > 0 ? 150 * s : 10 * s), originX: 'left', textAlign: 'left', width: rw, fontFamily: 'Playfair Display', fontSize: 50 * s, lineHeight: 1.05, gfName: 'Nombre' }), 'sobreTarjeta');
+    ajustarTexto(nm, rw, 3); add(nm);
+    add(rol(rect({ left: rx, top: nm.top + nm.height + 24 * s, width: 70 * s, height: 3 * s, gfName: 'Línea corta' }), 'fuerte'));
+    add(precioBloque(p, rx, nm.top + nm.height + 50 * s, 58 * s, 'sobreTarjeta', 'textoSec'));
+    add(T(p.categoria || '', { left: rx, top: nm.top + nm.height + 150 * s, originX: 'left', textAlign: 'left', width: rw, fontFamily: 'Inter', fontSize: 22 * s, gfName: 'Categoría' }, 'textoSec'));
+    if (otros.length) {
+      const y2 = alto + 40 * s, n = otros.length, g = 24 * s, tw = (W - m * 2 - g * (n - 1)) / n, th = H - y2 - 120 * s;
+      otros.forEach((q, i) => {
+        const x = m + i * (tw + g);
+        add(rol(rect({ left: x, top: y2, width: tw, height: th * 0.7, gfName: 'Bloque ' + (i + 2) }), 'bg2'));
+        if (fotos[i + 1]) add(colocarProducto(fotos[i + 1], x + tw * 0.12, y2 + th * 0.06, tw * 0.76, th * 0.58, { opSombra: 0.45 }));
+        const t2 = T(q.nombre, { left: x, top: y2 + th * 0.74, originX: 'left', textAlign: 'left', width: tw, fontFamily: 'Inter', fontSize: 18 * s, gfName: 'Nombre ' + (i + 2) }, 'sobreTarjeta');
+        ajustarTexto(t2, tw, 2); add(t2);
+        add(rol(new fabric.IText(fmtL(q.final || q.base), { left: x, top: t2.top + t2.height + 6 * s, fontFamily: 'Montserrat', fontWeight: 700, fontSize: 24 * s, gfName: 'Precio ' + (i + 2) }), 'fuerte'));
+      });
+    }
+    add(rol(rect({ left: m, top: H - 80 * s, width: W - m * 2, height: 1.5 * s, gfName: 'Línea' }), 'textoSec'));
+    add(T(`WhatsApp ${k.wa}   ·   ${k.web}${k.ig ? '   ·   ' + k.ig : ''}`, { top: H - 62 * s, width: W - m * 2, fontFamily: 'Inter', fontSize: 20 * s, gfName: 'Contacto' }, 'textoSec'));
+    return capas;
+  }
+  return [fondo()];
+}
+function arcoPath(w, h, c) {
+  const r = w / 2;
+  return `M 0 ${r} A ${r} ${r} 0 0 1 ${w} ${r} L ${w} ${h - c} Q ${w} ${h} ${w - c} ${h} L ${c} ${h} Q 0 ${h} 0 ${h - c} Z`;
+}
+
+// ── Decoración: insertar elementos sueltos con los colores del tema ──
+// Los adornos sueltos eligen el color según el fondo del diseño
+function fondoOscuro() {
+  const fo = cv && cv.getObjects().find(o => o.gfRole === 'fondo');
+  let c = fo ? (typeof fo.fill === 'string' ? fo.fill : (fo.gfGrad && fo.gfGrad.c1)) : cv && cv.backgroundColor;
+  const m = String(c || '#000').match(/^#?([0-9a-f]{6})$/i); if (!m) return true;
+  const n = parseInt(m[1], 16), l = 0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255);
+  return l < 150;
+}
+const ac = () => fondoOscuro() ? 'acento' : 'fuerte', ac2 = () => fondoOscuro() ? 'acento2' : 'fuerte2';
+const sobreAc = () => fondoOscuro() ? 'sobreAcento' : 'tarjeta', sec = () => fondoOscuro() ? 'textoSec' : 'sobreTarjeta';
+const DECO = {
+  puntos: () => puntos(0, 0, 6, 5, 26 * W / 1080, 4.5 * W / 1080, ac(), 0.7),
+  banda: () => banda(W / 2, H / 2, W * 1.1, W * 0.16, -38, ac()),
+  bandaFina: () => banda(W / 2, H / 2, W * 1.1, W * 0.025, -38, ac2()),
+  circulo: () => circulo(W / 2, H / 2, W * 0.32, ac(), 0.18),
+  anillo: () => anillo(W / 2, H / 2, W * 0.3, W * 0.004, ac(), 0.6),
+  ola: () => ola(H * 0.75, H * 0.25, ac()),
+  triangulos: () => triangulitos([[W * 0.3, H * 0.3, 20], [W * 0.6, H * 0.25, -15], [W * 0.45, H * 0.5, 40], [W * 0.7, H * 0.6, 70]], 30 * W / 1080, ac(), 0.6),
+  sombra: () => sombraPiso(W / 2, H * 0.8, W * 0.5),
+  podio: () => podio(W / 2, H * 0.7, W * 0.5, ac()),
+  esquinas: () => esquinas(W * 0.3, H * 0.3, W * 0.4, H * 0.4, W * 0.05, W * 0.006, ac())
+};
+const BLOQUES = {
+  boton: () => boton(autoTextos('heroe').boton, W / 2, H * 0.85, 66 * Math.min(W, H) / 1080, ac(), sobreAc()),
+  sello: () => sello(autoTextos('heroe').sello, W * 0.75, H * 0.3, 95 * Math.min(W, H) / 1080, ac(), sobreAc()),
+  selloRedondo: () => { const r = 82 * Math.min(W, H) / 1080; return [rol(new fabric.Circle({ left: W * 0.25, top: H * 0.3, radius: r, originX: 'center', originY: 'center', strokeWidth: r * 0.085, gfName: 'Sello redondo' }), 'claro', 'fuerte'), rol(texto(autoTextos('flyer').sello.replace(/^-(\d+)%$/, '$1%\nOFF'), { left: W * 0.25, top: H * 0.3, originY: 'center', width: r * 1.6, fontFamily: 'Montserrat', fontWeight: 900, fontSize: r * 0.56, lineHeight: 0.95, gfName: 'Texto sello' }), 'fuerte')]; },
+  precio: () => precioBloque(elegidos[0] || PROD_DEMO, W * 0.1, H * 0.7, 80 * Math.min(W, H) / 1080, ac(), sec()),
+  contacto: () => barraContacto(H - 110 * Math.min(W, H) / 1080, 110 * Math.min(W, H) / 1080, 'oscuro', 'sobreOscuro', ['wa', 'web', 'dir']),
+  redes: () => barraContacto(H * 0.85, 90 * Math.min(W, H) / 1080, null, fondoOscuro() ? 'texto' : 'sobreTarjeta', ['ig', 'fb', 'wa'])
+};
+async function agregarDeco(k) {
+  const o = DECO[k](); agregar(o);
+}
+async function agregarBloque(k) {
+  const capas = [].concat(BLOQUES[k]());
+  cerrarCajonMovil();
+  capas.forEach(o => cv.add(o));
+  cv.setActiveObject(capas.length > 1 ? new fabric.ActiveSelection(capas, { canvas: cv }) : capas[0]); cv.requestRenderAll();
+}
+function agregarIcono(k) { const o = icono(k, 90 * Math.min(W, H) / 1080, ac()); agregar(o); }
+async function agregarLogo() {
+  const o = await logoObj(W * 0.3, H * 0.08, W * 0.4, H * 0.08, ac(), 'centro');
+  agregar(o, false); cv.setActiveObject(o);
+}
+
 // ── Panel lateral (pestanas) ──────────────────────────────────
 let resultados = [];
 function pintarSide() {
@@ -1175,6 +1739,17 @@ function pintarSide() {
         <option value="">El de la página (${elegidos.length ? 'según cada producto' : 'automático'})</option>
         ${[0, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70].map(v => `<option value="${v}" ${pctPromo === v ? 'selected' : ''}>${v ? v + '%' : 'Sin descuento'}</option>`).join('')}
       </select></label>
+      <div class="ged-sh2">Colores del diseño</div>
+      <div class="ged-temas">${Object.entries(TEMAS).map(([k, t]) => `<button class="${k === temaId ? 'on' : ''}" title="${t.n}" onclick="GFED.aplicarTema('${k}')"><i style="background:linear-gradient(135deg,${t.bg1},${t.bg2})"></i><i style="background:${t.acento}"></i><span>${t.n}</span></button>`).join('')}</div>
+      <p class="ged-ayuda">Cambia los colores del diseño abierto sin rehacerlo, y define los de la próxima plantilla.</p>
+      <label class="ged-chk"><input type="checkbox" ${recorteAuto ? 'checked' : ''} onchange="GFED.setRecorteAuto(this.checked)"> Recortar el fondo de las fotos con IA (recomendado)</label>
+      <details class="ged-det"><summary>Cambiar textos de la plantilla</summary>
+        ${[['kicker', 'Frase chica de arriba', 'ALTA CALIDAD'], ['titulo', 'Título grande', 'automático'], ['subtitulo', 'Subtítulo', 'automático'], ['sello', 'Sello', 'automático (-20%)'], ['boton', 'Botón', 'PEDÍ AHORA']].map(([k, n, ph]) => `<label class="ged-f"><span>${n}</span><input class="ged-in" value="${esc(textosPl[k])}" placeholder="${ph}" oninput="GFED.setTextoPl('${k}', this.value)"></label>`).join('')}
+        <p class="ged-ayuda">Vacío = automático según los productos. Después igual podés tocar cualquier texto en el diseño.</p>
+      </details>
+      <div class="ged-sh2">Estilos para redes</div>
+      <div class="ged-plant est">${ESTILOS.map(t => `<button onclick="GFED.aplicarPlantilla('${t.id}')"><i>${t.ic}</i><b>${t.n}</b><span>${t.d}</span></button>`).join('')}</div>
+      <div class="ged-sh2">Clásicas</div>
       <div class="ged-plant">${PLANTILLAS.map(t => `<button onclick="GFED.aplicarPlantilla('${t.id}')"><b>${t.n}</b><span>${t.d}</span></button>`).join('')}</div>`;
   } else if (tab === 'productos') {
     h = `<div class="ged-sh">Productos</div>
@@ -1185,6 +1760,24 @@ function pintarSide() {
     h = `<div class="ged-sh">Texto</div><div class="ged-lista">
       ${[['titulo', 'Título grande'], ['subtitulo', 'SUBTÍTULO'], ['parrafo', 'Texto normal'], ['precio', 'Precio L. 999'], ['tachado', 'Precio antes (tachado)'], ['oferta', 'Etiqueta OFERTA'], ['script', 'Texto manuscrito'], ['marca', "Marca GABY'S FASHION"], ['contacto', 'WhatsApp y página']].map(([k, n]) => `<button onclick="GFED.agregarTexto('${k}')">${n}</button>`).join('')}
     </div>`;
+  } else if (tab === 'deco') {
+    h = `<div class="ged-sh">Decoración</div>
+      <p class="ged-ayuda">Salen con los colores del tema elegido (${esc(tema().n)}). Después se cambian como cualquier capa.</p>
+      <div class="ged-sh2">Bloques listos</div>
+      <div class="ged-lista">${[['boton', 'Botón "Pedí ahora"'], ['sello', 'Sello de descuento'], ['selloRedondo', 'Sello redondo 50% OFF'], ['precio', 'Precio antes y ahora'], ['contacto', 'Barra de contacto (WhatsApp, web, dirección)'], ['redes', 'Redes sociales']].map(([k, n]) => `<button onclick="GFED.agregarBloque('${k}')">${n}</button>`).join('')}
+        <button onclick="GFED.agregarLogo()">Logo de la tienda</button></div>
+      <div class="ged-sh2">Adornos</div>
+      <div class="ged-grid">${[['puntos', '⁘', 'Puntos'], ['banda', '◢', 'Banda diagonal'], ['bandaFina', '⟋', 'Línea diagonal'], ['circulo', '●', 'Círculo suave'], ['anillo', '○', 'Anillo'], ['ola', '〰', 'Ola'], ['triangulos', '▴', 'Triángulos'], ['sombra', '⬬', 'Sombra de piso'], ['podio', '⏚', 'Podio'], ['esquinas', '⌜⌟', 'Esquinas']].map(([k, i, n]) => `<button onclick="GFED.agregarDeco('${k}')"><i>${i}</i><span>${n}</span></button>`).join('')}</div>
+      <div class="ged-sh2">Íconos</div>
+      <div class="ged-grid ico">${Object.entries(ICONOS).map(([k, ic]) => `<button onclick="GFED.agregarIcono('${k}')"><svg viewBox="0 0 24 24" width="22" height="22"><path d="${ic.d}" ${ic.m === 'f' ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'}/></svg><span>${ic.n}</span></button>`).join('')}</div>`;
+  } else if (tab === 'marca') {
+    const k = marcaKit();
+    h = `<div class="ged-sh">Mi marca</div>
+      <p class="ged-ayuda">Las plantillas usan estos datos. Se guardan solo en este navegador; vacío = lo que está en Configuración de la tienda.</p>
+      <div class="ged-logo">${k.logo ? `<img src="${k.logo}">` : '<span>Sin logo: se usa el nombre</span>'}</div>
+      <label class="ged-subir">⇧ Subir logo (PNG transparente)<input type="file" accept="image/*" hidden onchange="GFED.subirLogo(this.files[0]);this.value=''"></label>
+      ${k.logo ? '<button class="ged-link" onclick="GFED.guardarMarca(\'logo\',\'\');GFED.pintarSide()">Quitar logo</button>' : ''}
+      ${[['nombre', 'Nombre'], ['wa', 'WhatsApp'], ['web', 'Página web'], ['dir', 'Dirección'], ['ig', 'Instagram'], ['fb', 'Facebook']].map(([c, n]) => `<label class="ged-f"><span>${n}</span><input class="ged-in" value="${esc(k[c])}" onchange="GFED.guardarMarca('${c}', this.value.trim())"></label>`).join('')}`;
   } else if (tab === 'formas') {
     h = `<div class="ged-sh">Formas</div><div class="ged-grid">
       ${[['rect', '▬', 'Rectángulo'], ['redondeado', '▢', 'Redondeado'], ['pildora', '⬭', 'Píldora'], ['circulo', '●', 'Círculo'], ['triangulo', '▲', 'Triángulo'], ['estrella', '★', 'Estrella'], ['sello', '✹', 'Sello'], ['linea', '—', 'Línea'], ['marco', '☐', 'Marco'], ['cinta', '🎀', 'Cinta']].map(([k, i, n]) => `<button onclick="GFED.agregarForma('${k}')"><i>${i}</i><span>${n}</span></button>`).join('')}
@@ -1273,7 +1866,7 @@ function construirUI() {
   </div>
   <div class="ged-body">
     <div class="ged-tabs">
-      ${[['plantillas', '▦', 'Plantillas'], ['productos', '🛍', 'Productos'], ['texto', 'T', 'Texto'], ['formas', '◆', 'Formas'], ['imagenes', '🖼', 'Imágenes'], ['fondo', '◐', 'Fondo']].map(([k, i, n]) => `<button class="ged-tab" data-t="${k}"><i>${i}</i><span>${n}</span></button>`).join('')}
+      ${[['plantillas', '▦', 'Plantillas'], ['productos', '🛍', 'Productos'], ['texto', 'T', 'Texto'], ['formas', '◆', 'Formas'], ['deco', '✦', 'Decorar'], ['imagenes', '🖼', 'Imágenes'], ['fondo', '◐', 'Fondo'], ['marca', '★', 'Marca']].map(([k, i, n]) => `<button class="ged-tab" data-t="${k}"><i>${i}</i><span>${n}</span></button>`).join('')}
     </div>
     <div class="ged-side" id="gedSide"></div>
     <div class="ged-stage" id="gedStage"><div class="ged-cw"><canvas id="gedCanvas"></canvas></div></div>
@@ -1353,8 +1946,11 @@ const API = {
   aplicarPlantilla, setProp, setGrad, setGradVal, setFondo, fondoAng: v => setFondo('grad', { ang: v }), fondoC1: v => setFondo('grad', { c1: v }), fondoC2: v => setFondo('grad', { c2: v }), cambiarTamano,
   setFx, setRecorte, setClip, alinear, orden, duplicar, borrar, agrupar, desagrupar, voltear, sombraDist, reemplazarFoto, pintarProps,
   elegirCapa, capaVer, capaBloq, quitarFondoIA, retocarFondo, restaurarOriginal,
+  aplicarTema, setRecorteAuto: v => { recorteAuto = !!v; localStorage.setItem('gf_ed_recorte', v ? 'si' : 'no'); }, setTextoPl: (k, v) => { textosPl[k] = v; },
+  agregarDeco, agregarBloque, agregarIcono, agregarLogo, guardarMarca, subirLogo, pintarSide: () => pintarSide(),
   agregarTexto: k => agregar(TEXTOS[k]()), agregarForma: k => agregar(FORMAS[k]()), subirImagenes,
   buscar, elegir, quitarElegido, setPctPromo, agregarProducto,
+  _vista: m => cv.toDataURL({ format: 'jpeg', quality: 0.85, multiplier: m || 0.6 }),
   _exportable: () => { try { return cv.toDataURL({ format: 'jpeg', multiplier: 0.2 }).length > 100; } catch (e) { return e.message; } },
   _estado: () => ({ W, H, Z, capas: cv ? cv.getObjects().map(o => o.gfName || o.type) : [], hist: hist.length, D: D && { id: D.id, nombre: D.nombre } })
 };
@@ -1423,6 +2019,21 @@ const CSS = `
 .ged-plant button:hover{border-color:#C9A84C}
 .ged-plant b{font-weight:600;font-size:.8rem}.ged-plant span{font-size:.66rem;color:#9A8E7A}
 .ged-chips{display:flex;flex-wrap:wrap;gap:.3rem}
+.ged-temas{display:grid;grid-template-columns:repeat(5,1fr);gap:.35rem}
+.ged-temas button{background:#1a1a1a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.3rem .15rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;position:relative}
+.ged-temas button i{display:block;width:100%;height:22px;border-radius:5px}
+.ged-temas button i+i{position:absolute;width:12px;height:12px;border-radius:50%;top:.55rem;right:.45rem;border:1.5px solid #fff}
+.ged-temas button span{font-size:.52rem;color:#9A8E7A;line-height:1.1;text-align:center}
+.ged-temas button.on{border-color:#C9A84C;box-shadow:0 0 0 1px #C9A84C}
+.ged-chk{display:flex;gap:.45rem;align-items:flex-start;font-size:.7rem;color:#D8D0BE;margin:.7rem 0 .3rem}
+.ged-det{margin:.5rem 0;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:.45rem .6rem}
+.ged-det summary{cursor:pointer;font-size:.72rem;color:#C9A84C}
+.ged-plant.est{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+.ged-plant.est button{padding:.6rem}
+.ged-plant.est i{font-style:normal;font-size:1.3rem;color:#C9A84C;line-height:1}
+.ged-grid.ico button{color:#E8CC7A}
+.ged-logo{background:repeating-conic-gradient(#2a2a2a 0 25%,#1c1c1c 0 50%) 0 0/16px 16px;border-radius:8px;min-height:90px;display:flex;align-items:center;justify-content:center;margin-bottom:.5rem;padding:.6rem}
+.ged-logo img{max-width:100%;max-height:110px}.ged-logo span{font-size:.7rem;color:#9A8E7A}
 .ged-chip{background:#222;border:1px solid rgba(201,168,76,.3);border-radius:999px;padding:.2rem .3rem .2rem .6rem;font-size:.66rem;display:inline-flex;align-items:center;gap:.3rem}
 .ged-chip b{color:#C9A84C;font-weight:500}
 .ged-chip button{background:none;border:0;color:#ff8f8a;font-size:.85rem;padding:0 .2rem}
