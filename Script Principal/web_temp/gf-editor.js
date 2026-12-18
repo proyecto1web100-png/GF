@@ -99,20 +99,23 @@ function cargarScript(src) {
 let fuentesListas = null;
 function cargarFuentes() {
   if (fuentesListas) return fuentesListas;
-  if (!document.querySelector('link[data-gfed-fuentes]')) {
-    const l = document.createElement('link');
-    l.rel = 'stylesheet'; l.href = FUENTES_CSS; l.setAttribute('data-gfed-fuentes', '1');
-    document.head.appendChild(l);
-  }
-  const todas = Promise.all(FUENTES.flatMap(f => [400, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 40px "${f}"`)))).catch(() => {});
+  // Primero tiene que llegar la hoja de estilos: antes de eso document.fonts.load
+  // no conoce las familias y responde al instante, y los textos se miden con otra letra
+  let l = document.querySelector('link[data-gfed-fuentes]');
+  const hoja = new Promise(res => {
+    if (l && l.sheet) return res();
+    if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FUENTES_CSS; l.setAttribute('data-gfed-fuentes', '1'); document.head.appendChild(l); }
+    l.addEventListener('load', () => res()); l.addEventListener('error', () => res()); setTimeout(res, 6000);
+  });
+  const limpiarCache = () => { if (window.fabric && fabric.util.clearFabricFontCache) FUENTES.forEach(f => fabric.util.clearFabricFontCache(f)); };
+  const todas = hoja.then(() => Promise.all(FUENTES.flatMap(f => [400, 500, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 40px "${f}"`))))).catch(() => {}).then(() => document.fonts.ready).then(limpiarCache);
   // Si alguna fuente llegó tarde, los textos se vuelven a medir con la buena
   todas.then(() => {
     if (!cv || !window.fabric) return;
-    FUENTES.forEach(f => fabric.util.clearFabricFontCache && fabric.util.clearFabricFontCache(f));
     cv.getObjects().forEach(o => { if (o.initDimensions) { o.initDimensions(); o.setCoords(); } });
     cv.requestRenderAll();
   });
-  fuentesListas = Promise.race([todas, new Promise(r => setTimeout(r, 4000))]);
+  fuentesListas = Promise.race([todas, new Promise(r => setTimeout(r, 9000))]);
   return fuentesListas;
 }
 async function asegurarFuente(f) {
@@ -1317,7 +1320,7 @@ function esquinas(x, y, w, h, l, g, rc) {
   return rol(new fabric.Path(d, { fill: 'transparent', strokeWidth: g, strokeLineCap: 'round', strokeLineJoin: 'round', gfName: 'Esquinas' }), null, rc);
 }
 function sello(txt, cx, cy, r, rf, rt, puntas) {
-  const p = rol(new fabric.Polygon(estrellaPts(puntas || 14, r, r * 0.84), { left: cx, top: cy, originX: 'center', originY: 'center', angle: -10, gfName: 'Sello' }), rf);
+  const p = rol(new fabric.Polygon(estrellaPts(puntas || 14, r, r * 0.84), { left: cx, top: cy, originX: 'center', originY: 'center', angle: -10, gfName: 'Sello', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.3)', blur: r * 0.35, offsetY: r * 0.1 }) }), rf);
   const t = rol(texto(txt, { left: cx, top: cy, originY: 'center', width: r * 1.5, fontFamily: 'Montserrat', fontWeight: 900, fontSize: r * (String(txt).length > 5 ? 0.36 : 0.5), lineHeight: 0.95, angle: -10, gfName: 'Texto sello' }), rt);
   ajustarTexto(t, r * 1.5, 2);
   return [p, t];
@@ -1325,7 +1328,7 @@ function sello(txt, cx, cy, r, rf, rt, puntas) {
 function boton(txt, cx, cy, h, rf, rt) {
   const t = rol(new fabric.IText(txt, { fontFamily: 'Montserrat', fontWeight: 800, fontSize: h * 0.36, charSpacing: 120, originX: 'center', originY: 'center', left: cx, top: cy, gfName: 'Texto botón' }), rt);
   const w = t.width + h * 1.3;
-  const r = rol(rect({ left: cx, top: cy, width: w, height: h, rx: h / 2, ry: h / 2, originX: 'center', originY: 'center', gfName: 'Botón' }), rf);
+  const r = rol(rect({ left: cx, top: cy, width: w, height: h, rx: h / 2, ry: h / 2, originX: 'center', originY: 'center', gfName: 'Botón', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.22)', blur: h * 0.35, offsetY: h * 0.1 }) }), rf);
   return [r, t];
 }
 function precioBloque(p, x, y, tam, rcPrecio, rcAntes, alinear) {
@@ -1363,6 +1366,13 @@ function barraContacto(y, h, rf, rt, items) {
 
 // ── Foto del producto recortada (IA) con caché ──
 const cacheRecortes = new Map();
+// La IA deja semitransparentes los envases claros (se ve el fondo a través):
+// se endurece la transparencia y solo quedan suaves los bordes
+function solidificar(c) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  for (let i = 3; i < px.length; i += 4) { const a = px[i]; px[i] = a < 24 ? 0 : a > 150 ? 255 : Math.round((a - 24) * 255 / 126); }
+  g.putImageData(d, 0, 0); return c;
+}
 function recortarTransparente(lc, w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); g.drawImage(lc, 0, 0, w, h);
@@ -1383,16 +1393,17 @@ async function fotoProducto(p, i, n) {
   if (!base) return null;
   if (!recorteAuto) return base;
   try {
-    let durl = cacheRecortes.get(url) || await DB.recorte(url);
+    const clave = url + '|v2';
+    let durl = cacheRecortes.get(clave) || await DB.recorte(clave);
     if (!durl) {
       const seg = await cargarQuitaFondo();
       aviso(n > 1 ? `Recortando foto ${i + 1} de ${n}…` : 'Recortando la foto del producto…', 'loading');
       const c = lienzoDe(base.getElement(), 1200);
       const out = await seg(seg._tf.RawImage.fromCanvas(c));
-      durl = recortarTransparente((Array.isArray(out) ? out[0] : out).toCanvas(), c.width, c.height).toDataURL('image/png');
-      DB.guardarRecorte(url, durl).catch(() => {});
+      durl = recortarTransparente(solidificar((Array.isArray(out) ? out[0] : out).toCanvas()), c.width, c.height).toDataURL('image/png');
+      DB.guardarRecorte(clave, durl).catch(() => {});
     }
-    cacheRecortes.set(url, durl);
+    cacheRecortes.set(clave, durl);
     const im = await imagenDesdeURL(durl);
     if (im) { im.set({ gfSrcOrig: base.getSrc(), gfRecorte: true }); return im; }
   } catch (e) { console.warn('recorte', e); }
@@ -1478,9 +1489,44 @@ function reflejo(img, op) {
   const r = new fabric.Image(c, { scaleX: img.scaleX, scaleY: img.scaleY, originX: 'center', originY: 'top', left: img.left, top: img.top + img.getScaledHeight() / 2 + 2, gfName: 'Reflejo' });
   return r;
 }
+// Hoja con volumen: cuerpo del color del tema, mitad en sombra (pliegue), nervio central y nervaduras
 function hoja(L, rc) {
-  return rol(new fabric.Path(`M 0 0 C ${L * 0.28} ${-L * 0.36} ${L * 0.78} ${-L * 0.32} ${L} 0 C ${L * 0.78} ${L * 0.32} ${L * 0.28} ${L * 0.36} 0 0 Z`, { originX: 'left', originY: 'center' }), rc);
+  const w = L * 0.34;
+  const cuerpo = rol(new fabric.Path(`M 0 0 C ${L * 0.28} ${-w} ${L * 0.78} ${-w * 0.92} ${L} 0 C ${L * 0.78} ${w * 0.92} ${L * 0.28} ${w} 0 0 Z`), rc);
+  const sombra = new fabric.Path(`M 0 0 L ${L} 0 C ${L * 0.78} ${w * 0.92} ${L * 0.28} ${w} 0 0 Z`, { fill: 'rgba(0,0,0,0.22)' });
+  const brillo = new fabric.Path(`M ${L * 0.08} ${-w * 0.08} C ${L * 0.3} ${-w * 0.75} ${L * 0.7} ${-w * 0.7} ${L * 0.92} ${-w * 0.06} Z`, { fill: 'rgba(255,255,255,0.16)' });
+  let d = `M ${L * 0.02} 0 Q ${L * 0.5} ${-w * 0.06} ${L * 0.97} 0`;
+  for (let i = 1; i <= 4; i++) { const t = i * 0.19, x = L * t, sp = w * 0.55 * Math.sin(t * Math.PI); d += ` M ${x} ${-1} Q ${x + L * 0.07} ${-sp * 0.5} ${x + L * 0.13} ${-sp} M ${x} 1 Q ${x + L * 0.07} ${sp * 0.5} ${x + L * 0.13} ${sp}`; }
+  const nervio = new fabric.Path(d, { fill: '', stroke: 'rgba(255,255,255,0.42)', strokeWidth: Math.max(1, L * 0.018), strokeLineCap: 'round' });
+  return new fabric.Group([cuerpo, sombra, brillo, nervio], { originX: 'left', originY: 'center' });
 }
+// Aceitunas / bayas: esfera con sombra propia y brillo
+function bayas(cx, cy, r, rc, n) {
+  const arr = [];
+  [[0, 0, 1], [r * 1.55, r * 0.35, 0.86], [r * 0.7, -r * 1.2, 0.78]].slice(0, n || 3).forEach(([dx, dy, k]) => {
+    const R = r * k;
+    arr.push(rol(new fabric.Circle({ left: cx + dx, top: cy + dy, radius: R, originX: 'center', originY: 'center' }), rc));
+    const sh = new fabric.Circle({ left: cx + dx, top: cy + dy, radius: R, originX: 'center', originY: 'center' });
+    sh.set('fill', new fabric.Gradient({ type: 'radial', gradientUnits: 'pixels', coords: { x1: R * 0.7, y1: R * 0.6, r1: 0, x2: R, y2: R, r2: R }, colorStops: [{ offset: 0, color: 'rgba(255,255,255,0.55)' }, { offset: 0.35, color: 'rgba(255,255,255,0)' }, { offset: 0.75, color: 'rgba(0,0,0,0.12)' }, { offset: 1, color: 'rgba(0,0,0,0.45)' }] }));
+    arr.push(sh);
+  });
+  return new fabric.Group(arr, { gfName: 'Aceitunas', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.35)', blur: 12, offsetY: 6 }) });
+}
+// Viñeta: oscurece suavemente las orillas, como una foto de estudio
+function vineta(op) {
+  const r = Math.hypot(W, H) / 2;
+  const v = new fabric.Rect({ left: 0, top: 0, width: W, height: H, selectable: true, gfName: 'Viñeta' });
+  v.set('fill', new fabric.Gradient({ type: 'radial', gradientUnits: 'pixels', coords: { x1: W / 2, y1: H * 0.45, r1: 0, x2: W / 2, y2: H * 0.45, r2: r }, colorStops: [{ offset: 0.5, color: 'rgba(0,0,0,0)' }, { offset: 1, color: `rgba(0,0,0,${op == null ? 0.3 : op})` }] }));
+  return v;
+}
+// Sombra de contacto: la franja oscura y nítida justo donde el producto toca el piso
+function sombraContacto(cx, cy, ancho, op) {
+  const r = ancho / 2;
+  const c = new fabric.Circle({ left: cx, top: cy, radius: r, originX: 'center', originY: 'center', scaleY: 0.07, gfName: 'Sombra de contacto' });
+  c.set('fill', new fabric.Gradient({ type: 'radial', gradientUnits: 'pixels', coords: { x1: r, y1: r, r1: 0, x2: r, y2: r, r2: r }, colorStops: [{ offset: 0, color: `rgba(0,0,0,${op == null ? 0.6 : op})` }, { offset: 0.6, color: `rgba(0,0,0,${(op == null ? 0.6 : op) * 0.4})` }, { offset: 1, color: 'rgba(0,0,0,0)' }] }));
+  return c;
+}
+const sombraTexto = (op, b) => new fabric.Shadow({ color: `rgba(0,0,0,${op == null ? 0.22 : op})`, blur: b || 14, offsetY: 4 });
 // Rama con hojas alternadas (tam = largo de la rama)
 function rama(x, y, tam, ang, rc1, rc2, op, espejo) {
   const arr = [rol(new fabric.Path(`M 0 0 Q ${tam * 0.5} ${-tam * 0.12} ${tam} ${-tam * 0.04}`, { fill: '', strokeWidth: Math.max(2, tam * 0.02), strokeLineCap: 'round' }), null, rc1)];
@@ -1490,14 +1536,15 @@ function rama(x, y, tam, ang, rc1, rc2, op, espejo) {
     h.set({ left: tam * t, top: -tam * 0.12 * Math.sin(t * Math.PI) * 0.9, angle: lado * (38 - i * 3) });
     arr.push(h);
   }
-  const g = new fabric.Group(arr, { left: x, top: y, originX: espejo ? 'right' : 'left', originY: 'bottom', flipX: !!espejo, angle: espejo ? -ang : ang, opacity: op == null ? 1 : op, gfName: 'Hojas' });
+  const g = new fabric.Group(arr, { left: x, top: y, originX: espejo ? 'right' : 'left', originY: 'bottom', flipX: !!espejo, angle: espejo ? -ang : ang, opacity: op == null ? 1 : op, gfName: 'Hojas', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.3)', blur: Math.max(6, tam * 0.04), offsetX: espejo ? -4 : 4, offsetY: 6 }) });
   return g;
 }
 // Piedras apiladas (accesorio de foto de producto)
 function piedras(cx, piso, ancho) {
-  const mk = (y, rx, ry, dx) => { const e = new fabric.Ellipse({ left: cx + dx, top: y, rx, ry, originX: 'center', originY: 'center' }); e.set('fill', new fabric.Gradient({ type: 'linear', gradientUnits: 'pixels', coords: { x1: 0, y1: 0, x2: 0, y2: ry * 2 }, colorStops: [{ offset: 0, color: '#5a5a5a' }, { offset: 1, color: '#151515' }] })); return e; };
+  const mk = (y, rx, ry, dx) => { const e = new fabric.Ellipse({ left: cx + dx, top: y, rx, ry, originX: 'center', originY: 'center' }); e.set('fill', new fabric.Gradient({ type: 'linear', gradientUnits: 'pixels', coords: { x1: 0, y1: 0, x2: 0, y2: ry * 2 }, colorStops: [{ offset: 0, color: '#6b6b6b' }, { offset: 0.45, color: '#2c2c2c' }, { offset: 1, color: '#0d0d0d' }] })); return e; };
   const a = mk(piso - ancho * 0.13, ancho / 2, ancho * 0.15, 0), b = mk(piso - ancho * 0.4, ancho * 0.38, ancho * 0.13, ancho * 0.04);
-  return new fabric.Group([a, b], { gfName: 'Piedras', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.35)', blur: 14, offsetY: 6 }) });
+  const brillo = (e) => { const rx = e.rx * 0.6, ry = e.ry * 0.45, h = new fabric.Ellipse({ left: e.left - e.rx * 0.15, top: e.top - e.ry * 0.38, rx, ry, originX: 'center', originY: 'center' }); h.set('fill', new fabric.Gradient({ type: 'radial', gradientUnits: 'pixels', coords: { x1: rx, y1: ry, r1: 0, x2: rx, y2: ry, r2: rx }, colorStops: [{ offset: 0, color: 'rgba(255,255,255,0.42)' }, { offset: 1, color: 'rgba(255,255,255,0)' }] })); return h; };
+  return new fabric.Group([sombraContacto(cx, piso, ancho * 1.05, 0.7), a, brillo(a), b, brillo(b)], { gfName: 'Piedras', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.35)', blur: 14, offsetY: 6 }) });
 }
 function rayoLuz(d, ancho, op) {
   return rol(new fabric.Path(d, { fill: '', strokeWidth: ancho, strokeLineCap: 'round', opacity: op == null ? 0.85 : op, gfName: 'Rayo de luz', shadow: new fabric.Shadow({ color: 'rgba(255,255,255,0.9)', blur: 22 }) }), null, 'acento2');
@@ -1518,20 +1565,20 @@ function grupo(fotos, x, y, w, h, o) {
   orden.forEach((ix, j) => { const ancho = anchos[ix] * k; pos[ix] = cx + ancho / 2; cx += ancho * (j === orden.length - 1 ? 1 : 1 - sol); });
   const piso = y + h;
   if (o.sombra !== false) capas.push(sombraPiso(x + w / 2, piso - 2, Math.min(w * 1.05, total * k * 1.15), o.opSombra));
-  const refl = [], imgs = [];
+  const refl = [], imgs = [], contacto = [];
   fs.forEach((im, i) => {
     const alto = h * rel[i] * k, esc = alto / im.height;
     im.set({ scaleX: esc, scaleY: esc, originX: 'center', originY: 'center', left: pos[i], top: piso - alto / 2, gfName: 'Foto producto ' + (i + 1) });
     if (!im.gfRecorte) { im.gfClip = { forma: 'redondeado', r: Math.round(Math.min(im.width, im.height) * 0.05) }; aplicarClip(im); im.set('shadow', new fabric.Shadow({ color: 'rgba(0,0,0,0.3)', blur: 30, offsetY: 14 })); }
-    else if (o.reflejo) { const r = reflejo(im, o.opReflejo); if (r) refl.push(r); }
+    else { if (o.reflejo) { const r = reflejo(im, o.opReflejo); if (r) refl.push(r); } contacto.push(sombraContacto(pos[i], piso - 1, im.width * esc * 0.86, o.opContacto)); }
     imgs[i] = im;
   });
-  capas.push(...refl, ...imgs);
+  capas.push(...contacto, ...refl, ...imgs);
   return capas;
 }
 // Varias palabras en una línea con colores distintos ("NUESTRA" blanco + "MEJOR" amarillo)
 function linea(partes, x, y, alinear, base) {
-  const objs = partes.filter(p => p[0]).map(([t, r, op]) => rol(new fabric.IText(String(t), Object.assign({ fontFamily: 'Montserrat', fontWeight: 700, fontSize: 40, top: y, originX: 'left' }, base || {}, op || {}, { gfName: 'Texto: ' + String(t).trim().slice(0, 20) })), r));
+  const objs = partes.filter(p => p[0]).map(([t, r, op]) => rol(new fabric.IText(String(t).replace(/ /g, '\u00A0'), Object.assign({ fontFamily: 'Montserrat', fontWeight: 700, fontSize: 40, top: y, originX: 'left' }, base || {}, op || {}, { gfName: 'Texto: ' + String(t).trim().slice(0, 20) })), r));
   objs.forEach(o => o.initDimensions());
   const max = Math.max(...objs.map(o => o.fontSize));
   const total = objs.reduce((a, o) => a + o.width, 0);
@@ -1580,17 +1627,17 @@ async function construirEstilo(id) {
   // ── 1. Producto protagonista (cosméticos naturales) ──
   if (id === 'heroe') {
     add(rolGrad(fondo(), 'bg1', 'bg2', 90));
-    add(luz(X(0.5), Y(0.52), Math.max(W, H) * 0.6, 'acento2', 0.32));
+    add(luz(X(0.5), Y(0.52), Math.max(W, H) * 0.6, 'acento2', 0.32), vineta(0.34));
     add(await logoObj(X(0.045), Y(0.04), X(0.2), Y(0.05), 'texto', 'izq'));
     const colX = horiz ? X(0.27) : X(0.5), colW = horiz ? X(0.46) : X(0.86);
     let y = horiz ? Y(0.17) : Y(0.075);
     if (tx.kicker) { const t = T(tx.kicker, { left: colX, width: colW, top: y, fontWeight: 600, charSpacing: 380, fontSize: 30 * s, gfName: 'Frase chica' }, 'texto'); add(t); y += t.height + 2 * s; }
-    const tt = ajustarTexto(T(tx.titulo, { left: colX, width: colW, top: y, fontWeight: 800, fontSize: 128 * s, lineHeight: 0.92, charSpacing: 20, gfName: 'Título' }, 'texto'), colW, 1); add(tt); y += tt.height + 8 * s;
+    const tt = ajustarTexto(T(tx.titulo, { left: colX, width: colW, top: y, fontWeight: 800, fontSize: 128 * s, lineHeight: 0.92, charSpacing: 20, gfName: 'Título' }, 'texto'), colW, 1); tt.set('shadow', sombraTexto(0.28, 18)); add(tt); y += tt.height + 8 * s;
     if (tx.subtitulo) {
       const st = rol(new fabric.IText(tx.subtitulo.toUpperCase(), { fontFamily: 'Montserrat', fontWeight: 700, fontSize: 46 * s, originX: 'center', left: colX, top: y + 8 * s, gfName: 'Subtítulo' }), 'sobreAcento');
       const capW = horiz ? colW * 0.9 : X(0.72); st.initDimensions(); if (st.width > capW) { st.set('fontSize', st.fontSize * capW / st.width); st.initDimensions(); }
       const bh = st.fontSize * 1.18 + 16 * s;
-      add(rol(rect({ left: colX, top: y, originX: 'center', width: st.getScaledWidth() + 44 * s, height: bh, gfName: 'Caja subtítulo' }), 'acento'), st);
+      add(rol(rect({ left: colX, top: y, originX: 'center', width: st.getScaledWidth() + 44 * s, height: bh, gfName: 'Caja subtítulo', shadow: sombraTexto(0.2, 16) }), 'acento'), st);
       y += bh;
     }
     if (!horiz) {
@@ -1601,9 +1648,10 @@ async function construirEstilo(id) {
     if (horiz) { px = X(0.52); py = Y(0.08); pw = X(0.44); ph = Y(0.72); }
     else { px = vert ? X(0.04) : X(0.14); py = y + Y(0.02); pw = vert ? X(0.92) : X(0.72); ph = Y(vert ? 0.8 : 0.875) - py; }
     const natural = !horiz && NATURALES.includes(temaId);
-    if (natural) add(rama(X(0.34), py + ph + 4 * s, X(0.27), -12, 'acento2', 'fuerte2', 0.95, true), rama(X(0.7), py + ph + 6 * s, X(0.23), -14, 'acento2', 'fuerte2', 0.95));
+    if (!horiz) { const pz = new fabric.Rect({ left: 0, top: py + ph - Y(0.015), width: W, height: H - (py + ph) + Y(0.015), gfName: 'Superficie' }); pz.set('fill', new fabric.Gradient({ type: 'linear', gradientUnits: 'pixels', coords: { x1: 0, y1: 0, x2: 0, y2: pz.height }, colorStops: [{ offset: 0, color: 'rgba(0,0,0,0)' }, { offset: 0.08, color: 'rgba(0,0,0,0.1)' }, { offset: 1, color: 'rgba(0,0,0,0.04)' }] })); add(pz); }
+    if (natural) add(rama(X(0.36), py + ph + 2 * s, X(0.32), -16, 'fuerte2', 'fuerte', 1, true), rama(X(0.3), py + ph + 8 * s, X(0.2), -4, 'acento2', 'fuerte2', 0.95, true), rama(X(0.68), py + ph + 6 * s, X(0.27), -18, 'fuerte2', 'fuerte', 1), rama(X(0.74), py + ph + 10 * s, X(0.17), -2, 'acento2', 'fuerte2', 0.95));
     add(grupo(fotos, px, py, pw, ph, { reflejo: true, opReflejo: 0.42, rcAviso: 'textoSec', solape: vert ? 0.2 : 0.1 }));
-    if (natural) add(piedras(X(0.25), py + ph + 2 * s, X(0.1)));
+    if (natural) add(piedras(X(0.25), py + ph + 2 * s, X(0.1)), bayas(X(0.11), py + ph - 16 * s, 21 * s, 'acento2'), bayas(X(0.86), py + ph - 12 * s, 16 * s, 'acento2', 2));
     if (horiz) {
       add(precioBloque(p, colX, y + Y(0.05), 70 * s, 'texto', 'textoSec', 'center'));
       if (p.pct > 0) add(sello(tx.sello, px + pw * 0.06, Y(0.22), 80 * s, 'acento', 'sobreAcento'));
@@ -1621,10 +1669,12 @@ async function construirEstilo(id) {
 
   // ── 2. Círculo destacado (reloj rojo) ──
   if (id === 'circulo') {
-    add(rolGrad(fondo(), 'bg1', 'bg2', 120));
+    add(rolGrad(fondo(), 'bg1', 'bg2', 120), vineta(0.3));
     const cx = horiz ? X(0.66) : X(0.52), cy = horiz ? Y(0.52) : Y(vert ? 0.5 : 0.52), R = Math.min(W, H) * (horiz ? 0.44 : 0.41);
     const circ = rolGrad(new fabric.Circle({ left: cx, top: cy, radius: R, originX: 'center', originY: 'center', gfName: 'Círculo', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.28)', blur: 60, offsetX: 18, offsetY: 24 }) }), 'bg1', 'bg2', 45);
-    add(circ, luz(cx - R * 0.35, cy - R * 0.4, R * 0.9, 'texto', 0.1));
+    const bordeLuz = new fabric.Circle({ left: cx, top: cy, radius: R, originX: 'center', originY: 'center', fill: '', strokeWidth: Math.max(2, 3 * s), gfName: 'Borde de luz' });
+    bordeLuz.set('stroke', new fabric.Gradient({ type: 'linear', gradientUnits: 'pixels', coords: { x1: 0, y1: 0, x2: R * 2, y2: R * 2 }, colorStops: [{ offset: 0, color: 'rgba(255,255,255,0.35)' }, { offset: 0.5, color: 'rgba(255,255,255,0)' }, { offset: 1, color: 'rgba(0,0,0,0.12)' }] }));
+    add(circ, luz(cx - R * 0.35, cy - R * 0.4, R * 0.9, 'texto', 0.1), bordeLuz);
     add(puntos(X(0.05), cy - R * 0.05, 4, 6, 27 * s, 6 * s, 'texto', 0.95), puntos(X(0.88), cy - R * 0.62, 5, 3, 27 * s, 6 * s, 'texto', 0.95));
     add(triangulitos([[X(0.64), Y(0.025), 20], [X(0.08), Y(0.33), -25], [X(0.86), Y(0.47), 40], [X(0.21), Y(0.78), 70], [X(0.76), Y(0.14), -30]], 34 * s, 'texto', 0.55));
     add(await logoObj(X(0.6), Y(0.085), X(0.34), Y(0.05), 'texto', 'der'));
@@ -1646,7 +1696,7 @@ async function construirEstilo(id) {
 
   // ── 3. Ola de luz (tecnología azul) ──
   if (id === 'tech') {
-    add(rolGrad(fondo(), 'bg2', 'bg1', 25));
+    add(rolGrad(fondo(), 'bg2', 'bg1', 25), vineta(0.28));
     add(luz(X(0.64), Y(0.42), Math.max(W, H) * 0.58, 'acento', 0.5));
     add(rayoLuz(`M ${X(-0.02)} ${Y(0.56)} C ${X(0.2)} ${Y(0.5)}, ${X(0.45)} ${Y(0.47)}, ${X(0.7)} ${Y(0.49)}`, 3 * s, 0.9));
     add(rayoLuz(`M ${X(-0.02)} ${Y(0.6)} C ${X(0.18)} ${Y(0.55)}, ${X(0.4)} ${Y(0.53)}, ${X(0.62)} ${Y(0.55)}`, 2 * s, 0.6));
@@ -1661,10 +1711,11 @@ async function construirEstilo(id) {
     const cX = X(horiz ? 0.74 : 0.7), cW = X(horiz ? 0.44 : 0.52);
     let y = Y(horiz ? 0.12 : 0.165);
     const l1 = T(tx.kicker, { left: cX, width: cW, top: y, fontWeight: 500, fontSize: 38 * s, gfName: 'Frase chica' }, 'texto'); add(l1); y += l1.height;
-    const l2 = ajustarTexto(T(tx.titulo, { left: cX, width: cW, top: y, fontWeight: 800, fontSize: 108 * s, lineHeight: 0.95, gfName: 'Título' }, 'acento'), cW, 1); add(l2); y += l2.height - 4 * s;
+    const l2 = ajustarTexto(T(tx.titulo, { left: cX, width: cW, top: y, fontWeight: 800, fontSize: 108 * s, lineHeight: 0.95, gfName: 'Título' }, 'acento'), cW, 1); l2.set('shadow', sombraTexto(0.3, 18)); add(l2); y += l2.height - 4 * s;
     const l3 = ajustarTexto(T(tx.subtitulo, { left: cX, width: cW, top: y, fontWeight: 800, fontSize: 76 * s, lineHeight: 0.95, gfName: 'Subtítulo' }, 'acento'), cW, 1); add(l3); y += l3.height + 2 * s;
     add(T('al mejor precio para vos', { left: cX, width: cW, top: y, fontWeight: 500, fontSize: 34 * s, gfName: 'Frase final' }, 'texto'));
-    add(grupo(fotos, X(0.02), Y(horiz ? 0.28 : 0.37), X(horiz ? 0.5 : 0.68), Y(horiz ? 0.47 : 0.45), { opSombra: 0.7, solape: 0.26, rcAviso: 'texto' }));
+    add(luz(X(horiz ? 0.27 : 0.36), Y(horiz ? 0.75 : 0.8), X(0.36), 'tarjeta', 0.7, 0.2));
+    add(grupo(fotos, X(0.02), Y(horiz ? 0.28 : 0.41), X(horiz ? 0.5 : 0.68), Y(horiz ? 0.47 : 0.42), { opSombra: 0.7, solape: 0.26, rcAviso: 'texto' }));
     const bx = X(horiz ? 0.6 : 0.8), by = Y(horiz ? 0.62 : 0.7), br = 132 * s;
     add(rol(new fabric.Polygon(estrellaPts(12, br, br * 0.86), { left: bx, top: by, originX: 'center', originY: 'center', gfName: 'Sello estrella' }), 'oscuro'));
     add(T(p.pct > 0 ? `Llevalo hoy\ncon ${p.pct}% menos` : 'Llevalo hoy\npor solo', { left: bx, top: by - 74 * s, width: br * 1.75, fontWeight: 600, fontSize: 24 * s, lineHeight: 1.05, gfName: 'Texto sello' }, 'acento'));
@@ -1678,11 +1729,11 @@ async function construirEstilo(id) {
   // ── 4. Flyer diagonal (crema verde) ──
   if (id === 'flyer') {
     add(rolGrad(fondo(), 'bg2', 'bg1', 0), luz(X(0.75), Y(0.42), X(0.4), 'tarjeta', 0.2));
-    add(rolGrad(new fabric.Polygon([{ x: X(0.6), y: 0 }, { x: W, y: 0 }, { x: W, y: Y(0.3) }], { gfName: 'Esquina' }), 'fuerte', 'oscuro', 45));
-    add(rol(new fabric.Polygon([{ x: X(0.76), y: 0 }, { x: W, y: 0 }, { x: W, y: Y(0.17) }], { opacity: 0.16, gfName: 'Esquina clara' }), 'tarjeta'));
-    add(rol(new fabric.Path(`M ${X(0.68)} 0 L ${W} ${Y(0.235)}`, { fill: '', strokeWidth: 3 * s, opacity: 0.85, gfName: 'Línea' }), null, 'tarjeta'));
+    add(rolGrad(new fabric.Polygon([{ x: X(0.64), y: 0 }, { x: W, y: 0 }, { x: W, y: Y(0.22) }], { gfName: 'Esquina', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.25)', blur: 30, offsetX: -6, offsetY: 10 }) }), 'fuerte', 'oscuro', 45));
+    add(rol(new fabric.Polygon([{ x: X(0.79), y: 0 }, { x: W, y: 0 }, { x: W, y: Y(0.125) }], { opacity: 0.16, gfName: 'Esquina clara' }), 'tarjeta'));
+    add(rol(new fabric.Path(`M ${X(0.71)} 0 L ${W} ${Y(0.175)}`, { fill: '', strokeWidth: 3 * s, opacity: 0.85, gfName: 'Línea' }), null, 'tarjeta'));
     [0.8, 0.855, 0.91].forEach(fx => add(rol(new fabric.Circle({ left: X(fx), top: Y(0.045), radius: 12 * s, originX: 'center', originY: 'center', strokeWidth: 4 * s, gfName: 'Círculo' }), 'tarjeta', 'oscuro')));
-    add(rolGrad(new fabric.Polygon([{ x: 0, y: Y(0.32) }, { x: W, y: Y(0.9) }, { x: W, y: H }, { x: 0, y: H }], { gfName: 'Banda grande' }), 'fuerte', 'oscuro', 90));
+    add(rolGrad(new fabric.Polygon([{ x: 0, y: Y(0.32) }, { x: W, y: Y(0.9) }, { x: W, y: H }, { x: 0, y: H }], { gfName: 'Banda grande', shadow: new fabric.Shadow({ color: 'rgba(0,0,0,0.22)', blur: 30, offsetY: -8 }) }), 'fuerte', 'oscuro', 90));
     add(rol(new fabric.Polygon([{ x: 0, y: Y(0.52) }, { x: X(0.92), y: H }, { x: 0, y: H }], { opacity: 0.13, gfName: 'Banda clara' }), 'tarjeta'));
     add(rol(new fabric.Path(`M 0 ${Y(0.6)} L ${X(0.78)} ${H}`, { fill: '', strokeWidth: 3 * s, opacity: 0.85, gfName: 'Línea' }), null, 'tarjeta'));
     add(puntos(X(0.25), Y(0.1), 4, 3, 20 * s, 3.8 * s, 'sobreTarjeta', 0.3), puntos(X(0.05), Y(0.56), 4, 4, 20 * s, 3.8 * s, 'tarjeta', 0.7), puntos(X(0.36), Y(0.68), 4, 3, 20 * s, 3.8 * s, 'tarjeta', 0.6), puntos(X(0.82), Y(0.64), 4, 4, 20 * s, 3.8 * s, 'fuerte', 0.7));
@@ -1690,8 +1741,8 @@ async function construirEstilo(id) {
     const bx = X(0.93);
     const l1 = linea([[tx.kicker + ' ', 'sobreTarjeta', { fontWeight: 500, fontSize: 28 * s }], [tx.subtitulo, 'fuerte2', { fontWeight: 800, fontSize: 44 * s }]], bx, Y(0.185), 'right');
     add(l1);
-    const t = T(tx.titulo, { left: bx, top: Y(0.185) + 46 * s, originX: 'right', textAlign: 'right', width: X(0.56), fontWeight: 800, fontSize: 82 * s, lineHeight: 0.95, gfName: 'Título' }, 'fuerte');
-    ajustarTexto(t, X(0.56), 1); add(t);
+    const t = T(tx.titulo, { left: bx, top: Y(0.185) + 46 * s, originX: 'right', textAlign: 'right', width: X(0.6), fontWeight: 800, fontSize: 82 * s, lineHeight: 0.95, gfName: 'Título' }, 'fuerte');
+    ajustarTexto(t, X(0.6), 1); add(t);
     const d = parrafo(p.nombre + (p.categoria ? ' · ' + p.categoria : ''), bx, t.top + t.height + 10 * s, X(0.5), 19 * s, 'sobreTarjeta', 'right', { opacity: 0.8, gfName: 'Descripción' });
     add(d);
     add(precioBloque(p, bx, d.top + d.height + 18 * s, 54 * s, 'fuerte', 'sobreTarjeta', 'right'));
@@ -1725,7 +1776,7 @@ async function construirEstilo(id) {
       add(rol(rect({ left: x, top: yy, width: cw, height: ch, opacity: 0.75, gfName: 'Celda ' + (i + 1) }), 'neutro'));
       const fs = Math.min(cw / 330, ch / 230);
       const tw = cw * 0.46;
-      const nm = T(q.nombre.toUpperCase(), { left: x + cw * 0.06, top: yy + ch * 0.12, originX: 'left', textAlign: 'left', width: tw, fontWeight: 700, fontSize: 21 * fs, lineHeight: 1.1, gfName: 'Nombre ' + (i + 1) }, 'sobreTarjeta');
+      const nm = T(q.nombre.toUpperCase().replace(/\/(?=\S)/g, '/ '), { left: x + cw * 0.06, top: yy + ch * 0.12, originX: 'left', textAlign: 'left', width: tw, fontWeight: 700, fontSize: 21 * fs, lineHeight: 1.1, gfName: 'Nombre ' + (i + 1) }, 'sobreTarjeta');
       ajustarTexto(nm, tw, 3); add(nm);
       add(rol(new fabric.IText(q.pct ? 'AHORA SOLO' : 'DESDE', { left: x + cw * 0.06, top: nm.top + nm.height + 14 * fs, fontFamily: 'Montserrat', fontWeight: 600, fontSize: 14 * fs, charSpacing: 80, gfName: 'Etiqueta ' + (i + 1) }), 'fuerte'));
       const pr = rol(new fabric.IText(precioTxt(q), { left: x + cw * 0.06, top: nm.top + nm.height + 32 * fs, fontFamily: 'Montserrat', fontWeight: 800, fontSize: 40 * fs, gfName: 'Precio ' + (i + 1) }), 'fuerte');
@@ -1801,7 +1852,7 @@ async function construirEstilo(id) {
       const tab = new fabric.Polygon([{ x: cw * 0.53, y: 0 }, { x: cw * 0.9, y: 0 }, { x: cw, y: ch * 0.05 }, { x: cw, y: ch * 0.73 }, { x: cw * 0.6, y: ch * 0.41 }], { left: x + cw * 0.53, top: tpy, gfName: 'Pestaña ' + (i + 1) });
       tab.set({ left: x + cw * 0.53, top: tpy }); rolGrad(tab, r1, r2, 90); add(tab);
       const pr = rol(new fabric.IText(precioTxt(q), { left: x + cw - 22 * fs, top: tpy + 22 * fs, originX: 'right', fontFamily: 'Poppins', fontWeight: 700, fontSize: 40 * fs, gfName: 'Precio ' + (i + 1) }), 'tarjeta');
-      if (pr.width > cw * 0.38) pr.set('fontSize', pr.fontSize * cw * 0.38 / pr.width);
+      if (pr.width > cw * 0.32) pr.set('fontSize', pr.fontSize * cw * 0.32 / pr.width);
       add(pr);
       if (q.pct > 0) add(rol(new fabric.IText(`-${q.pct}%`, { left: x + cw - 22 * fs, top: tpy + 72 * fs, originX: 'right', fontFamily: 'Poppins', fontWeight: 600, fontSize: 20 * fs, gfName: 'Descuento ' + (i + 1) }), 'tarjeta'));
       add(grupo([fotos[i]], x + cw * 0.03, y - ch * 0.06, cw * 0.58, ch * 0.58, { opSombra: 0.5 }));
