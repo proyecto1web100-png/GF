@@ -281,60 +281,47 @@ Write-Log "Iniciando sincronizacion..."
 $connStr = Get-ConnStr
 
 # 1. LEER PRODUCTOS DESDE SQL SERVER
+# Se lee un renglon por CODIGO (ItemLookupCode) y la agrupacion por nombre se
+# hace aqui abajo, despues de reparar la tipografia de los nombres.
+#
+# REGLA DE CODIGOS (nombres repetidos):
+#   - Si un nombre tiene 2 o mas codigos CON existencia, cada codigo se sube
+#     como producto aparte, con su propio precio y cantidad. Antes se juntaban
+#     en una sola tarjeta y el otro codigo nunca aparecia en la web (paso con
+#     "Cartera Tommy Grande Negra": 2 codigos, 2 precios, una sola tarjeta).
+#     El codigo mas viejo en RMS conserva el nombre tal cual (asi no pierde su
+#     foto); los demas llevan " - Cod. NNNN" (ultimos 4 digitos del codigo).
+#   - Si solo uno tiene existencia, o ninguno, queda un solo producto como
+#     antes: precio del codigo vigente (con existencia, ingreso mas reciente).
+#     Los codigos con cantidad 0 no suman ni crean tarjeta.
 $queryProductos = @"
--- Un mismo producto puede estar cargado con varios codigos y precios distintos.
--- Se elige un codigo VIGENTE por producto y de ahi sale el precio publicado:
---   1) primero los que tienen existencia,
---   2) entre esos, el de ingreso mas reciente.
--- Si ninguno tiene existencia, gana igual el de ingreso mas reciente.
--- Antes se usaba MAX(Price) y la web publicaba el precio del codigo agotado,
--- casi siempre mas caro que el articulo que de verdad estaba en la tienda.
--- El precio es el que cobra la caja HOY: si el articulo tiene una oferta
--- vigente en RMS se publica el precio de oferta. Antes se mandaba siempre
--- i.Price y la pagina quedaba mas cara que la caja mientras durara la oferta.
--- SaleType en RMS: 0 = sin oferta, 1 = siempre en oferta, 2 = oferta por fechas.
-WITH base AS (
-    SELECT i.Description,
-           CASE WHEN i.SalePrice > 0 AND i.SalePrice < i.Price AND
-                     (i.SaleType = 1 OR
-                      (i.SaleType = 2
-                       AND (i.SaleStartDate IS NULL OR i.SaleStartDate < DATEADD(dd, DATEDIFF(dd, 0, GETDATE()) + 1, 0))
-                       AND (i.SaleEndDate   IS NULL OR i.SaleEndDate  >= DATEADD(dd, DATEDIFF(dd, 0, GETDATE()), 0))))
-                THEN i.SalePrice ELSE i.Price END AS Price,
-           i.DepartmentID,
-           (i.Quantity - ISNULL(i.QuantityCommitted, 0)) AS disponible,
-           ROW_NUMBER() OVER (
-               PARTITION BY i.Description
-               ORDER BY CASE WHEN (i.Quantity - ISNULL(i.QuantityCommitted, 0)) > 0 THEN 0 ELSE 1 END,
-                        i.LastReceived DESC,
-                        i.ID DESC
-           ) AS vigente
-    FROM Item i
-    WHERE i.Inactive = 0
-)
-SELECT
-    b.Description                                  AS nombre,
-    MAX(CASE WHEN b.vigente = 1 THEN b.Price END)  AS precio,
-    ISNULL(MAX(d.Name), '')                        AS categoria,
-    -- En repetidos: ignora los que tienen cantidad 0, suma solo los que tienen cantidad > 0
-    CAST(ROUND(SUM(CASE WHEN b.disponible > 0 THEN b.disponible ELSE 0 END), 0) AS INT) AS cantidad
-FROM base b
-LEFT JOIN Department d ON b.DepartmentID = d.ID
-GROUP BY b.Description
-ORDER BY MAX(d.Name), b.Description
+SELECT i.ID,
+       ISNULL(i.ItemLookupCode, '')                   AS codigo,
+       i.Description                                 AS nombre,
+       -- El precio es el que cobra la caja HOY: si el codigo tiene una oferta
+       -- vigente en RMS se publica el precio de oferta.
+       -- SaleType: 0 = sin oferta, 1 = siempre en oferta, 2 = oferta por fechas.
+       CASE WHEN i.SalePrice > 0 AND i.SalePrice < i.Price AND
+                 (i.SaleType = 1 OR
+                  (i.SaleType = 2
+                   AND (i.SaleStartDate IS NULL OR i.SaleStartDate < DATEADD(dd, DATEDIFF(dd, 0, GETDATE()) + 1, 0))
+                   AND (i.SaleEndDate   IS NULL OR i.SaleEndDate  >= DATEADD(dd, DATEDIFF(dd, 0, GETDATE()), 0))))
+            THEN i.SalePrice ELSE i.Price END        AS precio,
+       ISNULL(d.Name, '')                            AS categoria,
+       (i.Quantity - ISNULL(i.QuantityCommitted, 0)) AS disponible,
+       i.LastReceived                                AS ingreso
+FROM Item i
+LEFT JOIN Department d ON i.DepartmentID = d.ID
+WHERE i.Inactive = 0
+ORDER BY d.Name, i.Description, i.ID
 "@
 
 try {
     $filas = Invoke-Query $connStr $queryProductos
 
-$products = [System.Collections.Generic.List[object]]::new()
-    $porNombre = @{}
+    $grupos = [ordered]@{}   # nombre en minusculas -> lista de codigos
     $nombresReparados = 0
-    $juntados = 0
     foreach ($row in $filas) {
-        $cantVal = $row["cantidad"]
-        $cant = if ($cantVal -eq [System.DBNull]::Value -or $null -eq $cantVal) { 0 } else { [int]$cantVal }
-
         $cat = Repair-Texto ([string]$row["categoria"])
         # Si la categoria es una variante corrupta de "Ropa Niñ@s", corregirla.
         # Antes aqui estaba la "ñ" escrita tal cual y PowerShell 5.1 la leia
@@ -348,32 +335,72 @@ $products = [System.Collections.Generic.List[object]]::new()
         $nombre = (Repair-Texto $nombreOriginal).Trim()
         if ($nombre -cne $nombreOriginal.Trim()) { $nombresReparados++ }
         if ($nombre -eq '') { continue }
-        $precio = if ($row["precio"] -eq [System.DBNull]::Value) { 0 } else { $row["precio"] }
 
-        # Si RMS tiene el mismo articulo con el nombre bueno y con el dañado,
-        # se juntan en uno solo (si no, la hoja tendria los dos).
+        $dispVal = $row["disponible"]
+        $disp = if ($dispVal -eq [System.DBNull]::Value -or $null -eq $dispVal) { 0 } else { [int][math]::Round([double]$dispVal, 0) }
+        $precio = if ($row["precio"] -eq [System.DBNull]::Value) { 0 } else { [double]$row["precio"] }
+        $ingreso = if ($row["ingreso"] -eq [System.DBNull]::Value) { [datetime]::MinValue } else { [datetime]$row["ingreso"] }
+
+        # Se agrupa por el nombre YA reparado: si RMS tiene el mismo articulo con
+        # el nombre bueno y con el roto, caen en el mismo grupo.
         $clave = $nombre.ToLowerInvariant()
-        if ($porNombre.ContainsKey($clave)) {
-            $prev = $porNombre[$clave]
-            if ($prev.cantidad -le 0 -and $cant -gt 0) { $prev.precio = "L. " + [math]::Round($precio, 2) }
-            $prev.cantidad += $cant
-            if (-not $prev.categoria) { $prev.categoria = $cat }
-            $juntados++
+        if (-not $grupos.Contains($clave)) { $grupos[$clave] = New-Object System.Collections.Generic.List[object] }
+        $grupos[$clave].Add([PSCustomObject]@{
+            id = [int]$row["ID"]; codigo = ([string]$row["codigo"]).Trim(); nombre = $nombre
+            precio = $precio; categoria = $cat; disp = $disp; ingreso = $ingreso
+        })
+    }
+
+    $products = [System.Collections.Generic.List[object]]::new()
+    $separados = New-Object System.Collections.Generic.List[string]
+    foreach ($clave in $grupos.Keys) {
+        $items = $grupos[$clave]
+        $cat = ''
+        foreach ($it in $items) { if ($it.categoria) { $cat = $it.categoria; break } }
+        $conStock = @($items | Where-Object { $_.disp -gt 0 } | Sort-Object id)
+
+        if ($conStock.Count -ge 2) {
+            # Regla de codigos: un producto por cada codigo con existencia.
+            $usados = @{}
+            for ($k = 0; $k -lt $conStock.Count; $k++) {
+                $it = $conStock[$k]
+                $nom = $conStock[0].nombre
+                if ($k -gt 0) {
+                    $cod = if ($it.codigo) { $it.codigo } else { [string]$it.id }
+                    $corto = if ($cod.Length -gt 4) { $cod.Substring($cod.Length - 4) } else { $cod }
+                    if ($usados.ContainsKey($corto)) { $corto = $cod }
+                    $usados[$corto] = $true
+                    $nom = $nom + " - Cod. " + $corto
+                }
+                $products.Add([PSCustomObject]@{
+                    nombre    = $nom
+                    precio    = "L. " + [math]::Round($it.precio, 2)
+                    categoria = $(if ($it.categoria) { $it.categoria } else { $cat })
+                    cantidad  = $it.disp
+                })
+            }
+            $separados.Add($conStock[0].nombre + " (" + $conStock.Count + " codigos)")
             continue
         }
 
-        $p = [PSCustomObject]@{
-            nombre    = $nombre
-            precio    = "L. " + [math]::Round($precio, 2)
+        # 0 o 1 codigo con existencia: un solo producto, como antes. El precio
+        # sale del codigo vigente: con existencia primero, luego el de ingreso
+        # mas reciente (no MAX(Price), que publicaba el precio del agotado).
+        $vig = @($items | Sort-Object @{e={ if ($_.disp -gt 0) { 0 } else { 1 } }}, @{e={$_.ingreso}; Descending=$true}, @{e={$_.id}; Descending=$true})[0]
+        $products.Add([PSCustomObject]@{
+            nombre    = $vig.nombre
+            precio    = "L. " + [math]::Round($vig.precio, 2)
             categoria = $cat
-            cantidad  = $cant
-        }
-        $porNombre[$clave] = $p
-        $products.Add($p)
+            cantidad  = $(if ($conStock.Count -gt 0) { $conStock[0].disp } else { 0 })
+        })
     }
     Write-Log ("Productos leidos desde RMS: " + $products.Count)
+    if ($separados.Count -gt 0) {
+        Write-Log ("Regla de codigos: " + $separados.Count + " nombres repetidos con varios codigos en existencia se subieron por separado.")
+        $separados | ForEach-Object { Write-Log ("  SEPARADO: " + $_) }
+    }
     if ($nombresReparados -gt 0) {
-        Write-Log ("AVISO: " + $nombresReparados + " nombres venian con la tipografia rota desde RMS y se corrigieron al enviar (" + $juntados + " eran repetidos del nombre bueno). Conviene corregirlos tambien en RMS.")
+        Write-Log ("AVISO: " + $nombresReparados + " nombres venian con la tipografia rota desde RMS y se corrigieron al enviar. Conviene corregirlos tambien en RMS.")
     }
 
     # DEBUG: mostrar productos sin categoria
